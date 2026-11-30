@@ -14,4 +14,6 @@ fetches Quartz itself at a pinned commit.
 
 `plugins/graph` is a local copy of `quartz-community/graph`, changed to colour nodes by Section (the `sections`
 option in `quartz.config.yaml`), draw Nodes larger, ring the current page, keep labels readable and inside the view,
-and show a Section legend. Search its source for "Wiki:" to find the changes.
+and show a Section legend. The sidebar graph shows only the pages listed under Contains and Relates To
+(`linkHeadings`), and only lines to the current page (`focusLinks`); the full graph shows everything. Search its
+source for "Wiki:" to find the changes.

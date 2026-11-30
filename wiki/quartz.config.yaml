@@ -286,6 +286,8 @@ plugins:
         removeTags: []
         focusOnHover: false
         enableRadial: false
+        focusLinks: true
+        linkHeadings: [contains, relates-to]
       globalGraph:
         drag: true
         zoom: true

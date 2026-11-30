@@ -23,6 +23,10 @@ export interface D3Config {
   showTags: boolean;
   focusOnHover?: boolean;
   enableRadial?: boolean;
+  // Wiki: draw only the lines that touch the current page.
+  focusLinks?: boolean;
+  // Wiki: show only pages linked under the current page's headings with these ids.
+  linkHeadings?: string[];
 }
 
 // Wiki: one entry per Section (top-level content folder). Nodes are coloured by the Section

@@ -86,6 +86,21 @@ import {
       return resolved || fallback;
     }
 
+    // Wiki: the pages linked under the current page's headings with these ids.
+    function pagesUnder(headingIds) {
+      var found = new Set();
+      headingIds.forEach(function (id) {
+        var heading = document.querySelector('.center article h2[id="' + id + '"]');
+        var el = heading && heading.nextElementSibling;
+        for (; el && !/^H[12]$/.test(el.tagName); el = el.nextElementSibling) {
+          el.querySelectorAll("a.internal[data-slug]").forEach(function (a) {
+            found.add(simplifySlug(a.dataset.slug));
+          });
+        }
+      });
+      return found;
+    }
+
     async function renderGraph(graph, fullSlug, renderGeneration) {
       var slug = simplifySlug(fullSlug);
       if (slug === "") slug = "index";
@@ -111,6 +126,9 @@ import {
       var showTags = config.showTags;
       var focusOnHover = config.focusOnHover;
       var enableRadial = config.enableRadial;
+      var focusLinks = config.focusLinks;
+      // Wiki: read before the first await, while the page is still the one being drawn.
+      var listed = pagesUnder(config.linkHeadings || []);
 
       var data;
       try {
@@ -159,7 +177,16 @@ import {
       });
 
       var neighbourhood = new Set();
-      if (depth >= 0) {
+      // Wiki: only the pages listed under `linkHeadings`; a page that lists none shows its neighbours.
+      listed.forEach(function (id) {
+        if (!validLinks.has(id)) listed.delete(id);
+      });
+      if (listed.size > 0) {
+        neighbourhood.add(slug);
+        listed.forEach(function (id) {
+          neighbourhood.add(id);
+        });
+      } else if (depth >= 0) {
         var queue = [slug];
         var seen = new Set([slug]);
         for (var d = 0; d <= depth && queue.length > 0; d++) {
@@ -216,6 +243,8 @@ import {
         var link = links[i];
         var pairKey = link.source < link.target ? link.source + "|" + link.target : link.target + "|" + link.source;
         if (link.source === link.target || seenPairs.has(pairKey)) continue;
+        // Wiki: with `focusLinks`, only the current page's own connections.
+        if (focusLinks && link.source !== slug && link.target !== slug) continue;
         seenPairs.add(pairKey);
         if (neighbourhood.has(link.source) && neighbourhood.has(link.target)) {
           var sourceNode = nodeMap.get(link.source);
