@@ -17,7 +17,7 @@ configuration:
     typography:
       header: Schibsted Grotesk
       body: Source Sans Pro
-      code: IBM Plex Mono
+      code: Atkinson Hyperlegible Mono
     colors:
       lightMode:
         light: "#faf8f8"
@@ -109,6 +109,8 @@ plugins:
     order: 92
   - source: "@quartz-community/quartz-fonts"
     enabled: true
+    options:
+      code: Atkinson Hyperlegible Mono
   - source: "@quartz-themes/core"
     enabled: true
     options:
