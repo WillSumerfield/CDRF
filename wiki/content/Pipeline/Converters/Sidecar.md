@@ -8,7 +8,7 @@ output (`walker.vsim` → `walker.vsim.json`) that reports what was lost or chan
 
 ```json
 {"cdrf": "1.0", "target": "vsim",
- "space": {"name": "examples/walker", "hash": "sha256:58ce…"},
+ "space": {"name": "examples/walker", "hash": "sha256:c125…"},
  "applied": {},
  "user_features": {"f1": {"pattern": "spotted"}},
  "report": [{"element": "nodes/torso", "what": "stage mass 1e-05 kg, inertia 1e-10 kg m²", "action": "default"},

@@ -24,8 +24,8 @@
         },
         "ports": {"slot0": {"xyz": ["${0.03 * scale}", 0, 0], "rpy": [0, "${pi/2}", 0]},
                   "slot1": {"xyz": ["${-0.03 * scale}", 0, 0], "rpy": [0, "${pi/2}", 0]}},
-        "body": {"collision": [{"sphere": {"radius": "${0.02 * scale}"}, "material": "plastic"}],
-                 "visual": [{"sphere": {"radius": "${0.02 * scale}"}, "color": [0.6, 0.6, 0.65, 1]}]}
+        "body": {"collision": [{"sphere": {"radius": "${0.03 * scale}"}, "material": "plastic"}],
+                 "visual": [{"sphere": {"radius": "${0.03 * scale}"}, "color": [0.6, 0.6, 0.65, 1]}]}
       },
       "Knee": {
         "features": {
@@ -68,7 +68,7 @@
     ]
   },
   "graph": {
-    "space": {"name": "examples/walker", "hash": "sha256:58cedae7e66f29b9a7948dbbd1bbe33f2455f09cba60aa6124817e214b34a3ea"},
+    "space": {"name": "examples/walker", "hash": "sha256:c125faa2d46b69282052d993ebf30aa02fa1ad92a428d83eb1e3f35cec101cb8"},
     "parameters": {"scale": 1.0},
     "shared": {"Knee": {"radius": 0.006}},
     "nodes": {

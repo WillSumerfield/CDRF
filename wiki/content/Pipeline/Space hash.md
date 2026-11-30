@@ -8,7 +8,7 @@ the same hash. A graph names its space by name *and* hash, so a robot can't be b
 changed underneath it.
 
 ```python
-cdrf.space_hash(doc.space)   # "sha256:58cedae7e66f…"
+cdrf.space_hash(doc.space)   # "sha256:c125faa2d46b…"
 ```
 
 ## Details

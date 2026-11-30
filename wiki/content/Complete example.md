@@ -9,8 +9,8 @@ with the picture, skim the file, then use the table below it to see what each pi
 
 ## Details
 ### The robot
-<svg viewBox="-100 -26 200 142" role="img" aria-label="Side view of the walker: a round torso, a leg of two knees and a flat foot on the right, and a leg of one knee and a ball foot on the left" style="display:block;width:100%;max-width:560px;margin:1rem auto;font-family:var(--codeFont);font-size:5px">
-<circle cx="0" cy="0" r="20" fill="#9999a6"/>
+<svg viewBox="-100 -34 200 150" role="img" aria-label="Side view of the walker: a round torso, a leg of two knees and a flat foot on the right, and a leg of one knee and a ball foot on the left" style="display:block;width:100%;max-width:560px;margin:1rem auto;font-family:var(--codeFont);font-size:5px">
+<circle cx="0" cy="0" r="30" fill="#9999a6"/>
 <g stroke="#cc4d33" stroke-width="12" stroke-linecap="round" stroke-opacity="0.8"><path d="M30 0V50"/><path d="M30 50V90"/><path d="M-30 0V50"/></g>
 <g fill="#84a59d"><rect x="28" y="90" width="4" height="20"/><circle cx="-30" cy="56" r="6"/></g>
 <g fill="var(--light)" stroke="var(--dark)" stroke-width="0.8"><circle cx="30" cy="0" r="2"/><circle cx="30" cy="50" r="2"/><circle cx="30" cy="90" r="2"/><circle cx="-30" cy="0" r="2"/><circle cx="-30" cy="50" r="2"/></g>
@@ -72,8 +72,8 @@ graph gives a different robot from the same catalogue, which is how a design sea
         },
         "ports": {"slot0": {"xyz": ["${0.03 * scale}", 0, 0], "rpy": [0, "${pi/2}", 0]},
                   "slot1": {"xyz": ["${-0.03 * scale}", 0, 0], "rpy": [0, "${pi/2}", 0]}},
-        "body": {"collision": [{"sphere": {"radius": "${0.02 * scale}"}, "material": "plastic"}],
-                 "visual": [{"sphere": {"radius": "${0.02 * scale}"}, "color": [0.6, 0.6, 0.65, 1]}]}
+        "body": {"collision": [{"sphere": {"radius": "${0.03 * scale}"}, "material": "plastic"}],
+                 "visual": [{"sphere": {"radius": "${0.03 * scale}"}, "color": [0.6, 0.6, 0.65, 1]}]}
       },
       "Knee": {
         "features": {
@@ -116,7 +116,7 @@ graph gives a different robot from the same catalogue, which is how a design sea
     ]
   },
   "graph": {
-    "space": {"name": "examples/walker", "hash": "sha256:58cedae7e66f29b9a7948dbbd1bbe33f2455f09cba60aa6124817e214b34a3ea"},
+    "space": {"name": "examples/walker", "hash": "sha256:c125faa2d46b69282052d993ebf30aa02fa1ad92a428d83eb1e3f35cec101cb8"},
     "parameters": {"scale": 1.0},
     "shared": {"Knee": {"radius": 0.006}},
     "nodes": {

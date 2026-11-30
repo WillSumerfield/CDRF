@@ -13,7 +13,7 @@ The walker's graph is a torso with two legs, a two-knee leg ending in a flat foo
 spotted ball foot:
 
 ```json
-"graph": {"space": {"name": "examples/walker", "hash": "sha256:58ce…"},
+"graph": {"space": {"name": "examples/walker", "hash": "sha256:c125…"},
           "parameters": {"scale": 1.0},
           "shared": {"Knee": {"radius": 0.006}},
           "nodes": {"torso": {"type": "Torso", "features": {"anchor": "planar"}},
