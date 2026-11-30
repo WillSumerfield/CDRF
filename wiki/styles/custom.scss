@@ -3,6 +3,15 @@
 // Wiki styles. This file is committed at wiki/styles/custom.scss;
 // setup.sh copies it over Quartz's empty quartz/styles/custom.scss.
 
+// ── Full width: the text takes all the room the two sidebars leave ──
+// The theme sets both to 1500px at most; `html` makes this rule win over its own.
+@media all and ($desktop) {
+  html div#quartz-root.page > div#quartz-body {
+    width: 100%;
+    max-width: 100%;
+  }
+}
+
 // ── Wider right sidebar (desktop only; left sidebar keeps $sidePanelWidth) ──
 $rightPanelWidth: 370px;
 
