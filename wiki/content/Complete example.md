@@ -5,7 +5,7 @@ cssclasses: [wrap-code]
 ---
 ## Summary
 One whole CDRF file, `examples/walker.cdrf`: a small kit of walker parts, and one two-legged robot built from it. Start
-with the picture, skim the file, then use the table below it to see what each piece does.
+with the picture, then hover over the file to see what each section does. The table below it has the same notes.
 
 ## Details
 ### The robot
@@ -44,6 +44,10 @@ The space allows many robots: longer legs, other feet, other knee lengths. The g
 graph gives a different robot from the same catalogue, which is how a design search works.
 
 ### The whole file
+Hover over any line to highlight its section and see what it does. Click or tap to keep the note open, so you can
+follow its links; click again or press Esc to close it. The colours show what each piece is:
+
+<p class="json-key"><span class="j-section">section</span> <span class="j-field">field</span> <span class="j-name">name the author chose, or a use of it</span> <span class="j-string">text or fixed word</span> <span class="j-number">number, true, false or null</span> <span class="j-expr">expression or pattern</span></p>
 
 ```json
 {
@@ -140,24 +144,46 @@ graph gives a different robot from the same catalogue, which is how a design sea
 
 ### What each piece does
 
-| In the file | What it says | More |
+| Path | What it says | More |
 |---|---|---|
-| `"scale"` | The whole space has one size knob, from 0.5 to 2. Only the torso's size and slots use it. | [[Parameters]] |
-| `"feet"`, then `"@feet"` | `feet` names every type starting `Foot/`, so one edge type covers both feet. | [[Patterns]] |
-| `"plastic"` | A density, from which masses are worked out, plus friction and bounce. | [[Materials]] |
-| `"anchor"` | The torso may float freely or stay in a plane. This robot picks `planar`. | [[Anchors]] |
-| `"ports"` | Where parts connect. The torso has two slots; a knee has an `in` at the top and an `out` at its far end. | [[Ports]] |
-| `"length"` | Each knee picks its own length, from 1 to 8 cm. `r0` doesn't, so it gets the default, 5 cm. | [[Features]] |
-| `"shared": true` | Every knee in a robot has the same radius, set once under the graph's `shared`. | [[Features]] |
-| `"${length}"` | Worked out from the features: a longer knee gets a longer capsule and an `out` port further away. | [[Expressions]] |
-| `"body"` | The shapes used for contact (`collision`) and for drawing (`visual`). | [[Shapes]] |
-| `"sites"` | A named point at the knee's far end, with a force sensor. | [[Sites]], [[Sensors]] |
-| `"drives"` | The knee's motor, with the axis and limits for the hinges it turns. | [[Drives]] |
-| `"pattern"` | A feature of your own. No shape uses it, so converters copy it into the sidecar. | [[Features]], [[Sidecar]] |
-| `"knee_knee"` | A knee may hang off another knee, on a hinge. `"driver": "child"` means the lower knee's motor turns it. | [[Joints]] |
-| `"constraints"` | A knee must be at least as long as it is wide. | [[Constraints]] |
-| `"hash"` | The space's fingerprint. If the catalogue changes, the hash no longer matches and `cdrf check` says so. | [[Space hash]] |
-| `"nodes"`, `"edges"` | The six parts and five joins in the picture. Each names its type from the space. | [[Nodes]], [[Edges]] |
+| `{ }` | A CDRF file is JSON. It holds a `space`, a `graph`, or both, as here. Unknown keys are refused, except inside a space's `config`. | [[01 Terms and files\|Terms and files]] |
+| `cdrf` | The version of the format this file is written in. | [[01 Terms and files\|Terms and files]] |
+| `meta` | Notes about the file. They sit outside the space, so they never change its hash. | [[01 Terms and files\|Terms and files]] |
+| `space` | The catalogue: every kind of part, every join allowed between them, and the rules. It describes every robot you may build, not one robot. | [[Concepts/Space/index\|Space]] |
+| `space.parameters` | Values for the whole space. Any expression can read the numbers here, and a graph may set the ones with a `default`. | [[Parameters]] |
+| `space.parameters.scale` | One size knob, from 0.5 to 2. Only the torso's size and slots use it. | [[Parameters]] |
+| `space.parameters.feet` | A group: `feet` names every type starting `Foot/`, so `@feet` below covers both feet. | [[Patterns]] |
+| `space.materials` | What parts are made of. Plastic has a density, from which masses are worked out, plus friction and bounce. | [[Materials]] |
+| `space.node_types` | The kinds of part. The slash in `Foot/Flat` is only part of its name, but lets one pattern match every foot. | [[Concepts/Space/Node types/index\|Node types]] |
+| `space.node_types.Torso` | A ball with two slots for legs. | [[Concepts/Space/Node types/index\|Node types]] |
+| `space.node_types.Torso.features.anchor` | How the torso is held to the world. This robot picks `planar`. | [[Anchors]] |
+| `space.node_types.Torso.features.anchor.values.free` | The torso floats: nothing holds it to the world. | [[Anchors]] |
+| `space.node_types.Torso.features.anchor.values.planar` | Three joints from the world to the torso: slide in x, slide in z, and turn about y. No motor drives them. | [[Anchors]], [[Joints]] |
+| `space.node_types.Torso.ports` | Two places for legs, on opposite sides. They move outwards as `scale` grows, and are turned so the legs point down. | [[Ports]] |
+| `space.node_types.Torso.body` | A sphere used for contact (`collision`) and one for drawing (`visual`). Both grow with `scale`. | [[Shapes]] |
+| `space.node_types.Knee` | One leg segment: a capsule with a motor and a force sensor. | [[Concepts/Space/Node types/index\|Node types]] |
+| `space.node_types.Knee.features` | The knobs on each knee. | [[Features]] |
+| `space.node_types.Knee.features.length` | Each knee picks its own length, from 1 to 8 cm. `r0` doesn't, so it gets the default, 5 cm. | [[Features]] |
+| `space.node_types.Knee.features.radius` | `shared` means every knee in a robot has the same radius, set once under the graph's `shared`. | [[Features]] |
+| `space.node_types.Knee.ports` | Where a knee connects: `in` at the top and `out` at its far end. `${length}` is an expression, so `out` is further away on a longer knee. | [[Ports]], [[Expressions]] |
+| `space.node_types.Knee.sites` | A named point at the knee's far end, with a force sensor. | [[Sites]], [[Sensors]] |
+| `space.node_types.Knee.body` | A capsule for contact and one for drawing. Both use expressions, so they follow the knee's `length` and `radius`. | [[Shapes]], [[Expressions]] |
+| `space.node_types.Knee.drives` | The knee's motor. It also gives the axis, limits and damping of the hinges it turns, so the edge types don't repeat them. | [[Drives]] |
+| `space.node_types.Foot/Flat` | A flat box foot. Its shape replaces the plastic's friction with more grip. | [[Shapes]], [[Materials]] |
+| `space.node_types.Foot/Ball` | A ball foot. | [[Shapes]] |
+| `space.node_types.Foot/Ball.features` | `pattern` is a feature of your own. No shape uses it, so converters copy it into the sidecar. | [[Features]], [[Sidecar]] |
+| `space.edge_types` | The joins allowed. If no edge type allows a connection, a robot can't have it. | [[Concepts/Space/Edge types/index\|Edge types]] |
+| `space.edge_types.torso_knee` | A knee may hang off either torso slot, on a hinge. The knee's motor turns it, and it starts at 0.5 rad. | [[Joints]], [[Patterns]] |
+| `space.edge_types.knee_foot` | Any foot may go on the end of a knee. `"driver": "parent"` means that knee's motor turns the hinge, so a foot needs no motor. | [[Joints]], [[Patterns]] |
+| `space.edge_types.knee_knee` | A knee may hang off another knee, on a hinge. `"driver": "child"` means the lower knee's motor turns it. | [[Joints]] |
+| `space.constraints` | A rule every robot must keep: a knee must be at least as long as it is wide. | [[Constraints]] |
+| `graph` | One robot built from the space: its parts, its joins and its values. | [[Concepts/Graph/index\|Graph]] |
+| `graph.space` | Which space this robot uses. The hash is the space's fingerprint: if the catalogue changes, it no longer matches and `cdrf check` says so. | [[Space hash]] |
+| `graph.parameters` | The scale this robot uses. | [[Parameters]] |
+| `graph.shared` | One radius for all of this robot's knees. | [[Feature values]] |
+| `graph.nodes` | The six parts in the picture. Each names its type and sets any features it needs to; the rest take their defaults. | [[Nodes]] |
+| `graph.edges` | The five joins in the picture. Each names its edge type and the two parts. Ports default to the parent's `out` and the child's `in`. | [[Edges]] |
+| `graph.edges.e3.initial` | This hinge starts at −0.5 rad instead of the edge type's 0.5. There is one entry per joint. | [[Edges]] |
 
 ### Try it
 Run these in the folder that holds `examples/`:

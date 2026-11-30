@@ -1,0 +1,23 @@
+{
+  "name": "cdrf-json",
+  "version": "1.0.0",
+  "description": "Colours CDRF JSON by meaning, and shows a table's notes as tooltips on it.",
+  "type": "module",
+  "license": "Apache-2.0",
+  "private": true,
+  "exports": {
+    ".": "./index.js"
+  },
+  "scripts": {
+    "build": "node --check index.js",
+    "test": "node --test"
+  },
+  "quartz": {
+    "name": "cdrf-json",
+    "displayName": "CDRF JSON",
+    "category": "transformer",
+    "version": "1.0.0",
+    "defaultOrder": 90,
+    "defaultEnabled": true
+  }
+}

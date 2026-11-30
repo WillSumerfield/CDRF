@@ -75,3 +75,110 @@ $rightPanelWidth: 370px;
     white-space: nowrap;
   }
 }
+
+// ── JSON colours, by what each piece means (plugins/cdrf-json sets the classes) ──
+:root {
+  --j-section: #0550ae;
+  --j-field: #5b6570;
+  --j-name: #a04100;
+  --j-string: #1a7037;
+  --j-number: #8230b5;
+  --j-expr: #b3125f;
+  --j-expr-bg: #b3125f14;
+  --j-in: #0550ae24;
+  --j-around: #0550ae0d;
+}
+
+:root[saved-theme="dark"] {
+  --j-section: #79b8ff;
+  --j-field: #a3afbc;
+  --j-name: #f2a65e;
+  --j-string: #7fd08a;
+  --j-number: #cda2f5;
+  --j-expr: #ff8fb8;
+  --j-expr-bg: #ff8fb81f;
+  --j-in: #79b8ff30;
+  --j-around: #79b8ff12;
+}
+
+@each $kind in section, field, name, string, number, expr {
+  pre > code[data-language="json"] > [data-line] > .j-#{$kind},
+  .json-key > .j-#{$kind} {
+    color: var(--j-#{$kind});
+  }
+}
+
+pre > code[data-language="json"] > [data-line] > .j-punct {
+  color: var(--darkgray);
+}
+
+pre > code[data-language="json"] > [data-line] > .j-expr,
+.json-key > .j-expr {
+  background: var(--j-expr-bg);
+  border-radius: 3px;
+}
+
+.json-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  font-family: var(--codeFont);
+  font-size: 0.8rem;
+}
+
+// ── JSON tooltips ──
+code[data-json-noted] > [data-line] {
+  cursor: pointer;
+
+  &.json-around {
+    background: var(--j-around);
+  }
+
+  &.json-in {
+    background: var(--j-in);
+    border-left-color: var(--j-section);
+  }
+}
+
+.json-tip {
+  position: absolute;
+  z-index: 100;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(26rem, calc(100vw - 16px));
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--gray);
+  border-radius: 6px;
+  background: var(--light);
+  color: var(--darkgray);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.2);
+  font-size: 0.9rem;
+  line-height: 1.45;
+  pointer-events: none;
+
+  &[hidden] {
+    display: none;
+  }
+
+  &.pinned {
+    pointer-events: auto;
+    border-color: var(--j-section);
+  }
+}
+
+.json-tip-path {
+  margin-bottom: 0.3rem;
+  overflow-wrap: anywhere;
+
+  code {
+    padding: 0;
+    background: none;
+    color: var(--j-section);
+    font-weight: 600;
+  }
+}
+
+.json-tip-more {
+  margin-top: 0.4rem;
+  font-size: 0.8rem;
+}

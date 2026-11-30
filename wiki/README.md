@@ -17,3 +17,10 @@ option in `quartz.config.yaml`), draw Nodes larger, ring the current page, keep 
 and show a Section legend. The sidebar graph shows only the pages listed under Contains and Relates To
 (`linkHeadings`), and only lines to the current page (`focusLinks`); the full graph shows everything. Search its
 source for "Wiki:" to find the changes.
+
+`plugins/cdrf-json` is ours, and plain JavaScript with no build step (`node --test` in its folder runs its tests).
+- It colours every `json` block by meaning, telling the format's own fields (from `cdrf.schema.json`) from names the
+  author chose. The colours are in `styles/custom.scss`.
+- A table whose first header is `Path` gives the notes for the JSON block above it, as tooltips. Each row has a path
+  into the file (`space.node_types.Knee`, or `{ }` for the whole file), the note, and links. The build reports a path
+  that isn't in the JSON. Use one such table per page.
