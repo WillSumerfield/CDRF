@@ -1,0 +1,47 @@
+---
+title: Python API
+tags: [leaf]
+---
+## Summary
+Everything CDRF does is a call in the `cdrf` package: read a file, check it, hash its space, resolve it to numbers
+and convert it.
+
+```python
+import cdrf
+from cdrf.convert import vsim, mjcf, urdf
+
+doc = cdrf.read("examples/walker.cdrf")     # schema-checked; frozen dataclasses
+cdrf.validate(doc)                           # [] or every problem, each with a JSON Pointer
+cdrf.space_hash(doc.space)                   # "sha256:…"
+r = cdrf.resolve(doc)                        # numbers only
+r.nodes["l0"].body.mass, r.edges["e0"].joints[0].axis
+r.layout().base, r.layout().pose["f0"]       # the tree layout
+mjcf.save(mjcf.convert(r), "out/walker.xml") # file + meshes + sidecar
+```
+
+## Details
+| Call | Does |
+|---|---|
+| `cdrf.read(path \| text \| dict)` | parse and schema-check, raising `ValidationError` on a broken schema; returns a `Document` (`space`, `graph`, `meta`, `base`) |
+| `cdrf.write(doc)` / `cdrf.save(doc, path)` | to JSON text / to a file, copying its assets beside it |
+| `cdrf.validate(doc, search=())` | every problem, as `Problem` strings with a `pointer`; the graph is checked only once its space is valid |
+| `cdrf.check(doc)` | raise `ValidationError` unless valid |
+| `cdrf.space_hash(space)` | the [[Space hash]] |
+| `cdrf.resolve(doc, search=(), check_space=True)` | a `Resolved`: see [[Resolve]] |
+| `Resolved.layout()` | the tree: see [[Layout]] |
+| `cdrf.convert.<vsim\|mjcf\|urdf>.convert(doc_or_resolved, strict=False)` | a body object with the file text and its sidecar |
+| `cdrf.convert.<…>.save(body, path)` | write the file and `<path>.json`; MJCF and URDF also copy meshes beside it |
+
+Import a converter before using it: `from cdrf.convert import vsim`.
+
+`search` is a list of directories where spaces (a graph's, or imports) are found by name and hash.
+
+## Rules
+From the folder holding the package's `pyproject.toml`:
+- Install: `uv pip install .` (brings `jsonschema`, `rfc8785`, `trimesh` and `numpy`).
+- Tests: `pytest tests`, with the `dev` dependency group installed (`pytest`, `mujoco`).
+
+## Relates To
+- [[Guides/index|Guides]]: parent
+- [[Pipeline/index|Pipeline]]: what each call does
+- [[Command line]]: the same steps as commands

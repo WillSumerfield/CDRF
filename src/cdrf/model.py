@@ -1,0 +1,520 @@
+"""The CDRF document as frozen dataclasses, one per JSON object of SPEC §2–§10.
+
+Every field is the JSON key of the same name; `None` means the key is absent, so a read document writes back
+exactly (no defaults are injected). Fields marked **E** in the spec hold a literal or an expression string, typed
+`Any` here.
+"""
+from __future__ import annotations
+
+import dataclasses
+import typing
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Optional, Union
+
+VERSION = "1.0"
+Num = Any  # a number or an expression string
+Pattern = Union[str, list]  # SPEC §3.4
+
+
+@dataclass(frozen=True)
+class Meta:
+    description: Optional[str] = None
+    authors: Optional[list] = None
+    license: Optional[str] = None
+    url: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Frame:
+    """`xyz`, and `rpy` or `quat` (SPEC §2)."""
+    xyz: Optional[list] = None
+    rpy: Optional[list] = None
+    quat: Optional[list] = None
+
+
+@dataclass(frozen=True)
+class Dynamics:
+    damping: Num = None
+    stiffness: Num = None
+    spring_ref: Num = None
+    friction: Num = None
+    armature: Num = None
+
+
+@dataclass(frozen=True)
+class Joint:
+    """A joint of an edge type (SPEC §7.2) or of an anchor (§6.5)."""
+    type: Any
+    driver: str
+    axis: Optional[list] = None
+    axes: Optional[list] = None
+    limit: Any = None
+    dynamics: Optional[Dynamics] = None
+    initial: Any = None
+
+
+@dataclass(frozen=True)
+class Anchor:
+    joints: list[Joint]
+    frame: Optional[Frame] = None
+
+
+@dataclass(frozen=True)
+class Feature:
+    """A feature (SPEC §3.3) or parameter (§5). `values`: enum strings, or anchor name → `Anchor` / `None`."""
+    type: str
+    value: Any = None
+    default: Any = None
+    min: Optional[float] = None
+    max: Optional[float] = None
+    values: Union[list, dict[str, Optional[Anchor]], None] = None
+    shared: Optional[bool] = None
+    unit: Optional[str] = None
+    description: Optional[str] = None
+
+    @property
+    def fixed(self) -> bool:
+        return self.value is not None
+
+
+@dataclass(frozen=True)
+class Gains:
+    kp: Num = None
+    kd: Num = None
+    ki: Num = None
+
+
+@dataclass(frozen=True)
+class Pneumatic:
+    area: Num
+    bias: Optional[list] = None
+
+
+@dataclass(frozen=True)
+class Muscle:
+    range: Optional[list] = None
+    force: Num = None
+    scale: Num = None
+    lmin: Num = None
+    lmax: Num = None
+    vmax: Num = None
+    fpmax: Num = None
+    fvmax: Num = None
+
+
+@dataclass(frozen=True)
+class Adhesion:
+    force: Num
+
+
+@dataclass(frozen=True)
+class SiteTransmission:
+    site: str
+    direction: Optional[list] = None
+
+
+@dataclass(frozen=True)
+class Drive:
+    """An actuator (SPEC §6.4). `transmission` is `"joint"` or a `SiteTransmission`."""
+    control: str
+    gear: Num = None
+    effort: Num = None
+    velocity: Num = None
+    action_range: Optional[list] = None
+    time_constant: Num = None
+    gains: Optional[Gains] = None
+    pneumatic: Optional[Pneumatic] = None
+    muscle: Optional[Muscle] = None
+    adhesion: Optional[Adhesion] = None
+    transmission: Union[str, SiteTransmission, None] = None
+    axis: Optional[list] = None
+    limit: Any = None
+    dynamics: Optional[Dynamics] = None
+
+
+@dataclass(frozen=True)
+class Friction:
+    static: Num = None
+    dynamic: Num = None
+    torsional: Num = None
+    rolling: Num = None
+
+
+@dataclass(frozen=True)
+class Contact:
+    stiffness: Num = None
+    damping: Num = None
+
+
+@dataclass(frozen=True)
+class Elastic:
+    youngs_modulus: Num
+    poisson_ratio: Num
+    damping: Num = None
+
+
+@dataclass(frozen=True)
+class Material:
+    density: Num = None
+    friction: Optional[Friction] = None
+    restitution: Num = None
+    contact: Optional[Contact] = None
+    elastic: Optional[Elastic] = None
+
+
+@dataclass(frozen=True)
+class Box:
+    size: list
+
+
+@dataclass(frozen=True)
+class Sphere:
+    radius: Num
+
+
+@dataclass(frozen=True)
+class Cylinder:
+    radius: Num
+    length: Num
+
+
+@dataclass(frozen=True)
+class Capsule:
+    radius: Num
+    length: Num
+
+
+@dataclass(frozen=True)
+class Ellipsoid:
+    radii: list
+
+
+@dataclass(frozen=True)
+class Mesh:
+    path: str
+    convex: Optional[str] = None
+
+
+GEOMETRIES = ("box", "sphere", "cylinder", "capsule", "ellipsoid", "mesh")
+
+
+class _Shape:
+    @property
+    def geometry(self) -> tuple[str, Any]:
+        """`(kind, geometry)` for the one geometry the shape has."""
+        return next((g, getattr(self, g)) for g in GEOMETRIES if getattr(self, g) is not None)
+
+
+@dataclass(frozen=True)
+class CollisionShape(_Shape):
+    frame: Optional[Frame] = None
+    box: Optional[Box] = None
+    sphere: Optional[Sphere] = None
+    cylinder: Optional[Cylinder] = None
+    capsule: Optional[Capsule] = None
+    ellipsoid: Optional[Ellipsoid] = None
+    mesh: Optional[Mesh] = None
+    material: Optional[str] = None
+    density: Num = None
+    friction: Optional[Friction] = None
+    restitution: Num = None
+    contact: Optional[Contact] = None
+    group: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class VisualShape(_Shape):
+    frame: Optional[Frame] = None
+    box: Optional[Box] = None
+    sphere: Optional[Sphere] = None
+    cylinder: Optional[Cylinder] = None
+    capsule: Optional[Capsule] = None
+    ellipsoid: Optional[Ellipsoid] = None
+    mesh: Optional[Mesh] = None
+    color: Optional[list] = None
+    texture: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Inertia:
+    ixx: Num
+    iyy: Num
+    izz: Num
+    ixy: Num = None
+    ixz: Num = None
+    iyz: Num = None
+
+
+@dataclass(frozen=True)
+class Inertial:
+    mass: Num
+    com: Optional[list] = None
+    inertia: Optional[Inertia] = None
+
+
+@dataclass(frozen=True)
+class Deformable:
+    kind: str
+    material: str
+    mesh: Optional[str] = None
+    thickness: Num = None
+    length: Num = None
+    radius: Num = None
+    segments: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class Body:
+    """Rigid (`collision`, `visual`, `inertial`, `scale`, `scaling`) or deformable (`deformable`, `visual`)."""
+    inertial: Optional[Inertial] = None
+    scaling: Optional[str] = None
+    scale: Optional[list] = None
+    collision: Optional[list[CollisionShape]] = None
+    visual: Optional[list[VisualShape]] = None
+    deformable: Optional[Deformable] = None
+
+
+@dataclass(frozen=True)
+class Sensor:
+    kind: str
+    noise: Num = None
+    fov: Num = None
+    resolution: Optional[list] = None
+    max_range: Num = None
+
+
+@dataclass(frozen=True)
+class Wrap:
+    sphere: Optional[Sphere] = None
+    cylinder: Optional[Cylinder] = None
+
+
+@dataclass(frozen=True)
+class Site:
+    """A site (SPEC §6.2): an inline frame plus an optional sensor or wrap surface."""
+    xyz: Optional[list] = None
+    rpy: Optional[list] = None
+    quat: Optional[list] = None
+    sensor: Optional[Sensor] = None
+    wrap: Optional[Wrap] = None
+
+    @property
+    def frame(self) -> Frame:
+        return Frame(self.xyz, self.rpy, self.quat)
+
+
+@dataclass(frozen=True)
+class NodeType:
+    features: Optional[dict[str, Feature]] = None
+    ports: Optional[dict[str, Frame]] = None
+    sites: Optional[dict[str, Site]] = None
+    body: Optional[Body] = None
+    drives: Optional[dict[str, Drive]] = None
+    torso: Optional[bool] = None
+    description: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Compliance:
+    stiffness: list
+    damping: Optional[list] = None
+
+
+@dataclass(frozen=True)
+class EdgeType:
+    parent: Pattern
+    child: Pattern
+    parent_port: Optional[str] = None
+    child_port: Optional[str] = None
+    where: Optional[str] = None
+    mate: Optional[Frame] = None
+    joints: Optional[list[Joint]] = None
+    compliance: Optional[Compliance] = None
+    collide: Optional[bool] = None
+    features: Optional[dict[str, Feature]] = None
+    description: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Member:
+    node: Optional[Pattern] = None
+    edge: Optional[Pattern] = None
+
+
+@dataclass(frozen=True)
+class HyperJoint:
+    member: str
+    index: Optional[int] = None
+    coef: Num = None
+
+
+@dataclass(frozen=True)
+class RouteStep:
+    site: Optional[str] = None
+    wrap: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class HyperedgeType:
+    kind: str
+    members: dict[str, Member]
+    joints: Optional[list[HyperJoint]] = None
+    ratio: Num = None
+    offset: Num = None
+    route: Optional[list[RouteStep]] = None
+    crank: Optional[str] = None
+    slider: Optional[str] = None
+    rod_length: Num = None
+    rest_length: Num = None
+    stiffness: Num = None
+    damping: Num = None
+    limit: Optional[list] = None
+    drive: Optional[Drive] = None
+    features: Optional[dict[str, Feature]] = None
+    description: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class SpaceRef:
+    name: str
+    hash: str
+    path: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class CollisionGroup:
+    collides_with: list
+
+
+@dataclass(frozen=True)
+class CollisionRules:
+    groups: Optional[dict[str, CollisionGroup]] = None
+    exclude: Optional[list] = None
+
+
+@dataclass(frozen=True)
+class Constraint:
+    expr: str
+    node_type: Optional[str] = None
+    description: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class Space:
+    name: str
+    config: Optional[dict] = None
+    imports: Optional[dict[str, SpaceRef]] = None
+    parameters: Optional[dict[str, Feature]] = None
+    materials: Optional[dict[str, Material]] = None
+    node_types: Optional[dict[str, NodeType]] = None
+    edge_types: Optional[dict[str, EdgeType]] = None
+    hyperedge_types: Optional[dict[str, HyperedgeType]] = None
+    collision: Optional[CollisionRules] = None
+    constraints: Optional[list[Constraint]] = None
+    assets: Optional[dict[str, str]] = None
+
+
+@dataclass(frozen=True)
+class Node:
+    type: str
+    features: Optional[dict] = None
+
+
+@dataclass(frozen=True)
+class Edge:
+    type: str
+    parent: str
+    child: str
+    parent_port: Optional[str] = None
+    child_port: Optional[str] = None
+    features: Optional[dict] = None
+    initial: Optional[list] = None
+
+    @property
+    def ports(self) -> tuple[str, str]:
+        """`(parent port, child port)`, defaults filled."""
+        return self.parent_port or "out", self.child_port or "in"
+
+
+@dataclass(frozen=True)
+class Hyperedge:
+    type: str
+    members: dict[str, str]
+    features: Optional[dict] = None
+
+
+@dataclass(frozen=True)
+class Graph:
+    space: SpaceRef
+    torso: Optional[str] = None
+    parameters: Optional[dict] = None
+    shared: Optional[dict[str, dict]] = None
+    nodes: Optional[dict[str, Node]] = None
+    edges: Optional[dict[str, Edge]] = None
+    hyperedges: Optional[dict[str, Hyperedge]] = None
+
+
+@dataclass(frozen=True)
+class Document:
+    """One `.cdrf` file. `base` is the directory it was read from (assets and imports resolve against it); it is
+    not written."""
+    cdrf: str = VERSION
+    meta: Optional[Meta] = None
+    space: Optional[Space] = None
+    graph: Optional[Graph] = None
+    base: Optional[Path] = field(default=None, compare=False, metadata={"json": False})
+
+
+# --- codec ----------------------------------------------------------------------------------------------------
+
+_HINTS: dict[type, dict] = {}
+
+
+def _hints(cls: type) -> dict:
+    if cls not in _HINTS:
+        _HINTS[cls] = typing.get_type_hints(cls)
+    return _HINTS[cls]
+
+
+def _strip_optional(tp):
+    if typing.get_origin(tp) is Union:
+        args = [a for a in typing.get_args(tp) if a is not type(None)]
+        return args[0] if len(args) == 1 else Union[tuple(args)]
+    return tp
+
+
+def decode(tp, v):
+    """Build `tp` (a dataclass, `list[X]`, `dict[str, X]`, a union or `Any`) from parsed JSON `v`."""
+    if v is None:
+        return None
+    tp = _strip_optional(tp)
+    origin = typing.get_origin(tp)
+    if origin is Union:  # pick by JSON type
+        for a in typing.get_args(tp):
+            o = typing.get_origin(a) or a
+            if (dataclasses.is_dataclass(o) and isinstance(v, dict)) or (o in (list, dict, str) and isinstance(v, o)):
+                return decode(a, v)
+        return v
+    if origin is list:
+        (x,) = typing.get_args(tp) or (Any,)
+        return [decode(x, i) for i in v]
+    if origin is dict:
+        x = (typing.get_args(tp) or (str, Any))[1]
+        return {k: decode(x, i) for k, i in v.items()}
+    if dataclasses.is_dataclass(tp):
+        hints = _hints(tp)
+        return tp(**{k: decode(hints[k], i) for k, i in v.items()})
+    return v
+
+
+def encode(v):
+    """The JSON value of a dataclass tree; `None` fields are left out."""
+    if dataclasses.is_dataclass(v):
+        return {f.name: encode(getattr(v, f.name)) for f in dataclasses.fields(v)
+                if f.metadata.get("json", True) and getattr(v, f.name) is not None}
+    if isinstance(v, list):
+        return [encode(i) for i in v]
+    if isinstance(v, dict):
+        return {k: encode(i) for k, i in v.items()}
+    return v

@@ -1,0 +1,70 @@
+---
+title: "§1–2 Terms and files"
+tags: [leaf]
+---
+<!-- wiki -->
+## Summary
+The words the spec uses, and what a `.cdrf` file is: its top-level keys, assets, units, frames and identifiers.
+Plain-words versions: [[Glossary]], [[Frames and units]].
+<!-- /wiki -->
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| **Space** | node, edge and hyperedge types, their features, materials, collision rules, constraints, assets |
+| **Graph** | one robot from a space: nodes, edges, hyperedges, and values for free features. No root |
+| **Node type** / **node** | a kind of rigid or deformable part / one part in a graph |
+| **Edge type** / **edge** | a permitted join between two node types / one join in a graph, from a parent port to a child port |
+| **Hyperedge type** / **hyperedge** | an element spanning several nodes or edges: coupling, tendon or linkage |
+| **Feature** | a named, typed variable; fixed in the space or free (set by the graph) |
+| **Port** | a named frame on a node type where an edge attaches |
+| **Site** | a named frame on a node type for sensors, tendon routes, wraps and thrust |
+| **Drive** | an actuator belonging to a node type |
+| **Driver** | the drive that turns a joint: the parent's, the child's, or none (passive) |
+| **Anchor** | how a node is held to the world; a feature of type `anchor` |
+| **Converter** | a program that writes a graph as a simulator file |
+
+---
+
+## 2. Files
+
+A `.cdrf` file is UTF-8 JSON (RFC 8259) whose top level has:
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `cdrf` **req** | `"1.0"` | — | format version |
+| `meta` | `description`, `authors`, `license`, `url` | — | about the file; not part of the space hash |
+| `space` | a space (§4–§9) | — | the parts and how they join |
+| `graph` | a graph (§10) | — | one robot |
+
+1. At least one of `space` and `graph` **must** be present.
+2. Unknown keys are refused everywhere except inside `config` (§4); user data goes in features (§3.3).
+3. **Assets** (meshes, textures) are files referenced by path relative to the `.cdrf` that lists them, using `/`,
+   never absolute and never containing a `..` segment. A space and its assets are shared as one directory.
+4. **Units** are SI: m, kg, s, rad, N, N·m, Pa. Angles are radians.
+
+**Frames** are objects:
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `xyz` | 3 numbers, m | `[0, 0, 0]` | origin |
+| `rpy` | 3 numbers, rad | identity | fixed-axis X then Y then Z (URDF): `R = Rz(yaw)·Ry(pitch)·Rx(roll)` |
+| `quat` | `[x, y, z, w]`, unit norm within 1e-6 | identity | rotation; instead of `rpy` |
+
+A frame given *in* frame F maps coordinates in the new frame to coordinates in F.
+
+**Identifiers:**
+
+| What | Form |
+|---|---|
+| node, edge, hyperedge ids; port and site ids | `[A-Za-z0-9_.-]+`, unique within their kind |
+| type and material names | `[A-Za-z0-9_.\-/]+`, unique within their kind; referenced from imports as `alias:Name` |
+| features, parameters, drives, roles, groups, import aliases | `[A-Za-z_][A-Za-z0-9_]*`; a feature may be `sim:name` (§3.3) |
+<!-- wiki -->
+
+## Relates To
+- [[Reference/index|Reference]]: parent
+- [[Glossary]]: the same terms, in plain words
+- [[Frames and units]]: what frames mean, with examples
+- [[Assets]]: how files travel with a space
+<!-- /wiki -->

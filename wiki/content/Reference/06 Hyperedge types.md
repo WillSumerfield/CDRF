@@ -1,0 +1,45 @@
+---
+title: "§8 Hyperedge types"
+tags: [leaf]
+---
+<!-- wiki -->
+## Summary
+Elements that span several nodes or edges: couplings, fixed and spatial tendons, slider-cranks.
+Plain-words version: [[Concepts/Space/Hyperedge types/index|Hyperedge types]].
+<!-- /wiki -->
+## 8. Hyperedge types
+<!-- wiki -->
+What this is → [[Concepts/Space/Hyperedge types/index|Hyperedge types]]
+<!-- /wiki -->
+
+A hyperedge spans several nodes or edges, each bound to a **role**:
+
+```json
+"members": {"a": {"edge": "proximal_middle"}, "tip": {"node": "Distal"}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `kind` **req** | `coupling`, `fixed_tendon`, `spatial_tendon`, `slider_crank` | — | below |
+| `members` **req** | role → `{"node": pattern}` or `{"edge": pattern}` | — | `node` patterns select node types; `edge` patterns select edge type names |
+| `features` | name → feature (§3.3) | `{}` | the hyperedge type's own features |
+| `description` | text | — | documentation |
+
+1. Fields are **E** and read `<role>.<f>` (§3.2).
+2. Sites are named `role.site`; joints `{"member": role, "index": k}`, `index` default `0`.
+
+| `kind` | Fields (**bold** required) | Means |
+|---|---|---|
+| `coupling` | **`joints`** (two), **`ratio`**, `offset` (default `0`) | `q_b = ratio·q_a + offset`, `a` the first joint and `b` the second, held exactly. A gear train or mimic joint |
+| `fixed_tendon` | **`joints`**, each with **`coef`**; `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a length `L = Σ coefₖ·qₖ` with a spring about `rest_length`, limits on `L`, and optionally an actuator on `L` |
+| `spatial_tendon` | **`route`** (two or more steps); `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a cord through `{"site": …}` points in order, wrapping around `{"wrap": …}` sites (§6.2); `L` its length |
+| `slider_crank` | **`crank`**, **`slider`** (sites), **`rod_length`**, **`drive`** | a rod of fixed length from the crank site to the slider site; the drive acts along the slider site's z |
+
+1. A hyperedge's `drive` is a drive (§6.4) acting on `L` (tendons) or the slider.
+2. A coupling has no drive: the joints it couples keep their own.
+<!-- wiki -->
+
+## Relates To
+- [[Reference/index|Reference]]: parent
+- [[Concepts/Space/Hyperedge types/index|Hyperedge types]] · [[Couplings]] · [[Tendons]] · [[Slider cranks]]: in plain words
+<!-- /wiki -->

@@ -1,0 +1,111 @@
+{
+  "cdrf": "1.0",
+  "meta": {
+    "description": "A thumb added to the imported palm space."
+  },
+  "space": {
+    "name": "fixtures/hand",
+    "imports": {
+      "palm": {
+        "name": "fixtures/palm",
+        "hash": "sha256:ee79865f38b81fc77bb69ad80e4b6c4a6f0a617aaeed876c18fa287af2cef463",
+        "path": "../palm/palm.cdrf"
+      }
+    },
+    "parameters": {
+      "digits": {
+        "type": "group",
+        "value": ["re:palm:F.*", "Thumb"]
+      }
+    },
+    "node_types": {
+      "Thumb": {
+        "features": {
+          "length": {
+            "type": "real",
+            "default": 0.03,
+            "min": 0.01,
+            "max": 0.05
+          }
+        },
+        "ports": {
+          "in": {}
+        },
+        "body": {
+          "collision": [
+            {
+              "capsule": {
+                "radius": 0.006,
+                "length": "${length}"
+              },
+              "density": 1000
+            }
+          ]
+        }
+      }
+    },
+    "edge_types": {
+      "palm_thumb": {
+        "parent": "palm:Palm",
+        "child": "Thumb",
+        "parent_port": "in",
+        "where": "parent.s > 1 || child.length > 0.02",
+        "mate": {
+          "xyz": ["${parent.s * 0.01}", 0, 0]
+        },
+        "joints": [
+          {
+            "type": "revolute",
+            "driver": "none",
+            "axis": [1, 0, 0],
+            "limit": [-1, 1]
+          }
+        ]
+      }
+    },
+    "collision": {
+      "exclude": [
+        ["palm:Palm", "@digits"]
+      ]
+    }
+  },
+  "graph": {
+    "space": {
+      "name": "fixtures/hand",
+      "hash": "sha256:653fd06539585ad93060729bdd223aa09dc1dfc0e93330bedfb1b3d17a881443"
+    },
+    "parameters": {
+      "palm:tip": "flat"
+    },
+    "shared": {
+      "palm:Palm": {
+        "s": 1.2
+      }
+    },
+    "nodes": {
+      "p": {
+        "type": "palm:Palm"
+      },
+      "i": {
+        "type": "palm:Finger"
+      },
+      "t": {
+        "type": "Thumb"
+      }
+    },
+    "edges": {
+      "e0": {
+        "type": "palm:palm_finger_f0",
+        "parent": "p",
+        "child": "i",
+        "parent_port": "f0"
+      },
+      "e1": {
+        "type": "palm_thumb",
+        "parent": "p",
+        "child": "t",
+        "parent_port": "in"
+      }
+    }
+  }
+}

@@ -1,0 +1,126 @@
+---
+title: "§7 Materials and edge types"
+tags: [leaf]
+---
+<!-- wiki -->
+## Summary
+Materials (density, friction, contact, elasticity) and edge types: which node types may join, where, and through
+which joints. Plain-words versions: [[Materials]], [[Concepts/Space/Edge types/index|Edge types]], [[Joints]].
+<!-- /wiki -->
+## 7. Materials and edge types
+
+### 7.1 Materials **E**
+<!-- wiki -->
+What this is → [[Materials]]
+<!-- /wiki -->
+
+```json
+"materials": {"pla": {"density": 1250, "friction": {"static": 0.6, "dynamic": 0.5, "torsional": 0.005,
+                      "rolling": 0.0001}, "restitution": 0.1, "contact": {"stiffness": 1e5, "damping": 50}}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `density` | ≥ 0, kg/m³ | none: shapes using it add no mass (§6.3) | mass per volume of shapes using it |
+| `friction.static` | ≥ 0 | converter's † | static coefficient |
+| `friction.dynamic` | ≥ 0 | converter's | sliding coefficient |
+| `friction.torsional` | ≥ 0, m | converter's | resistance to spinning |
+| `friction.rolling` | ≥ 0, m | converter's | resistance to rolling |
+| `restitution` | 0 … 1 | converter's | bounce |
+| `contact.stiffness` | ≥ 0, N/m | converter's | soft-contact spring |
+| `contact.damping` | ≥ 0, N·s/m | converter's | soft-contact damper |
+| `elastic.youngs_modulus` * | ≥ 0, Pa | — | stiffness of a deformable body |
+| `elastic.poisson_ratio` * | (−1, 0.5) | — | lateral strain ratio |
+| `elastic.damping` | ≥ 0 | — | internal damping |
+
+\* required when `elastic` is given; `elastic` is required by deformable bodies (§6.3).
+
+† a **converter** is the program that writes a graph as one simulator's robot file (§11). "Converter's" means that
+simulator's own default, or the value its converter picks, which the converter **must** report (§11.4).
+
+1. When two shapes touch, the converter's simulator combines their materials by its own rule.
+2. A contact field (`friction`, `restitution`, `contact`) missing from a material, or on a shape with no material,
+   takes the converter's default.
+3. Expressions in a material read only parameters (§3.2).
+
+### 7.2 Edge types
+<!-- wiki -->
+What this is → [[Concepts/Space/Edge types/index|Edge types]]
+<!-- /wiki -->
+
+```json
+"edge_types": {"knee_any": {"parent": "Effector/Knee", "child": "re:.*", "parent_port": "out", "child_port": "in",
+               "where": "child.mount == 'up'", "mate": {…}, "joints": […], "compliance": {…}, "collide": false,
+               "features": {…}}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `parent` **req** | pattern (§3.4) | — | node types allowed as parent |
+| `child` **req** | pattern | — | node types allowed as child |
+| `parent_port` | port id or `re:` pattern | `out` | parent ports allowed |
+| `child_port` | port id or `re:` pattern | `in` | child ports allowed |
+| `where` | boolean expression | — | the type applies only where it is true; absent, it always applies |
+| `mate` **E** | frame | identity | the child port's frame in the parent port's frame, with every joint at 0 |
+| `joints` | list of joints (below) | `[]`: rigid | in series, parent side first |
+| `compliance.stiffness` **req** **E** | 6-vector, x y z rx ry rz | — | a spring at the mate, in the parent port frame, on the axes no joint frees |
+| `compliance.damping` **E** | 6-vector | zeros | its damper, same axes |
+| `collide` | bool | `false` | whether the parent and child nodes collide with each other |
+| `features` | name → feature (§3.3) | `{}` | the edge type's own features |
+| `description` | text | — | documentation |
+
+1. **An edge type is the permission**: a graph edge is valid only against its type (§10.1).
+2. Two edge types **may** match the same pair of ports; a graph edge names which one it uses.
+3. Expressions read own features, `parent.<f>`, `child.<f>` and parameters (§3.2).
+
+**Pose.** With joints `J₁ … Jₙ` at positions `q`, the child's node frame in the parent's node frame is
+
+```
+T = P_parent · J₁(q₁) · … · Jₙ(qₙ) · M · P_child⁻¹
+```
+
+where `P_parent` and `P_child` are the ports and `M` the mate. Joints sit at the parent port, in series, parent side
+first; joint *k*'s axis is expressed in the frame after joints 1 … k−1.
+
+#### Joints **E**
+<!-- wiki -->
+What this is → [[Joints]]
+<!-- /wiki -->
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `type` **req** | `revolute`, `continuous`, `prismatic`, `spherical`, `universal` | — | kind of motion |
+| `driver` **req** | `parent`, `child`, `parent.<drive>`, `child.<drive>`, `none` | — | whose drive turns it; a bare `parent`/`child` means its `main` drive |
+| `axis` | unit 3-vector, parent port frame | the drive's | revolute, continuous and prismatic |
+| `axes` | two unit 3-vectors, parent port frame | — | universal only, where it is required |
+| `limit` | `[lo, hi]` rad or m; spherical: the cone half-angle | the drive's | a continuous joint has none and ignores its drive's |
+| `dynamics.damping` | ≥ 0 | the drive's, else `0` | viscous damping |
+| `dynamics.stiffness` | ≥ 0 | the drive's, else `0` | spring toward `spring_ref` |
+| `dynamics.spring_ref` | number | the drive's, else `0` | the stiffness's rest position |
+| `dynamics.friction` | ≥ 0 | the drive's, else `0` | dry friction |
+| `dynamics.armature` | ≥ 0 | the drive's, else `0` | rotor inertia |
+| `initial` | a number; spherical: an axis-angle 3-vector; universal: two numbers | — | start position; a graph edge **may** override it (§10) |
+
+1. A driven joint takes `axis`, `limit` and `dynamics` from its driver's drive, field by field, wherever it states
+   none.
+2. A drive's `axis` is in its own node's frame and is mapped into the joint's frame at zero position: for a `child`
+   driver by the rotation of `M · P_child⁻¹`, for a `parent` driver by the inverse rotation of `P_parent`.
+3. A revolute, continuous or prismatic joint **must** have an `axis`, and a revolute joint a `limit`: its own or its
+   drive's. A `none` joint has no drive, so it states its own; it is unactuated. A drive has no `axes`, so a
+   universal joint always states its own. A spherical joint needs none.
+4. A prismatic joint with no `limit` (its own or its drive's) slides without limit.
+5. The drive's actuation turns the joint.
+
+| Kind | Written as |
+|---|---|
+| rigid | no joints |
+| child-driven | one joint, `driver: "child"` |
+| parent-driven | one joint, `driver: "parent"` |
+| double | two joints (e.g. one parent-driven, one child-driven) |
+| passive | `driver: "none"` with its own axis and limit |
+<!-- wiki -->
+
+## Relates To
+- [[Reference/index|Reference]]: parent
+- [[Materials]] · [[Concepts/Space/Edge types/index|Edge types]] · [[Joints]] · [[Compliance]] · [[Where]]: in plain words
+<!-- /wiki -->

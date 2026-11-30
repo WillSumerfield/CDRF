@@ -1,0 +1,57 @@
+# Builds the wiki and publishes it to GitHub Pages (Settings > Pages > Source: "GitHub Actions"). GitHub only reads
+# workflows at a repo's root, so this runs in WillSumerfield/CDRF and nowhere else.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ["wiki/**", "SPEC.md", ".github/workflows/wiki.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # page dates come from git
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: pages
+        uses: actions/configure-pages@v5
+      - name: Check SPEC.md is fresh
+        run: python3 wiki/build_spec.py --check
+      - name: Set the site's URL
+        env:
+          BASE_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          sed -i "s|baseUrl:.*|baseUrl: ${BASE_URL#*://}|" wiki/quartz.config.yaml
+      - name: Build
+        working-directory: wiki
+        run: |
+          ./setup.sh
+          npx quartz build
+          python3 check_links.py
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: wiki/public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

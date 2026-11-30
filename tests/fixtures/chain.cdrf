@@ -1,0 +1,213 @@
+{
+  "cdrf": "1.0",
+  "meta": {
+    "description": "Two legs on a sphere torso: the shape a codesigner chain library exports."
+  },
+  "space": {
+    "name": "fixtures/chain",
+    "config": {
+      "scale": 1
+    },
+    "parameters": {
+      "density": {
+        "type": "real",
+        "default": 1000,
+        "min": 100,
+        "max": 10000,
+        "unit": "kg/m^3"
+      }
+    },
+    "node_types": {
+      "Torso": {
+        "ports": {
+          "slot0": {
+            "xyz": [0.017, 0, 0]
+          },
+          "slot1": {
+            "xyz": [-0.017, 0, 0],
+            "rpy": [0, 0, "${pi}"]
+          }
+        },
+        "body": {
+          "collision": [
+            {
+              "sphere": {
+                "radius": 0.017
+              },
+              "density": "${density}"
+            }
+          ]
+        }
+      },
+      "Knee": {
+        "features": {
+          "radius": {
+            "type": "real",
+            "default": 0.006,
+            "min": 0.003,
+            "max": 0.01,
+            "shared": true,
+            "unit": "m"
+          },
+          "len": {
+            "type": "real",
+            "default": 0.025,
+            "min": 0.01,
+            "max": 0.05,
+            "unit": "m",
+            "description": "segment length"
+          }
+        },
+        "ports": {
+          "in": {},
+          "out": {
+            "xyz": ["${len}", 0, 0]
+          }
+        },
+        "body": {
+          "collision": [
+            {
+              "frame": {
+                "xyz": ["${len / 2}", 0, 0],
+                "rpy": [0, "${pi / 2}", 0]
+              },
+              "cylinder": {
+                "radius": "${radius}",
+                "length": "${len}"
+              },
+              "density": "${density}"
+            }
+          ]
+        },
+        "drives": {
+          "main": {
+            "control": "torque",
+            "velocity": 6.81
+          }
+        }
+      },
+      "Foot": {
+        "ports": {
+          "in": {}
+        },
+        "body": {
+          "inertial": {
+            "mass": 0.001,
+            "inertia": {
+              "ixx": 1e-08,
+              "iyy": 1e-08,
+              "izz": 1e-08
+            }
+          },
+          "collision": [
+            {
+              "sphere": {
+                "radius": 0.007
+              }
+            }
+          ]
+        }
+      }
+    },
+    "edge_types": {
+      "torso_knee": {
+        "parent": "Torso",
+        "child": "Knee",
+        "parent_port": "re:slot[01]",
+        "joints": [
+          {
+            "type": "revolute",
+            "driver": "child",
+            "axis": [0, 0, 1],
+            "limit": [-0.7, 0.7]
+          }
+        ]
+      },
+      "knee_knee": {
+        "parent": "Knee",
+        "child": "Knee",
+        "joints": [
+          {
+            "type": "revolute",
+            "driver": "child",
+            "axis": [0, 1, 0],
+            "limit": [0.5, 2.5],
+            "dynamics": {
+              "damping": 0.137,
+              "armature": 0.0001
+            },
+            "initial": 1.0
+          }
+        ]
+      },
+      "knee_foot": {
+        "parent": "Knee",
+        "child": "Foot"
+      }
+    },
+    "constraints": [
+      {
+        "expr": "len >= 2 * radius",
+        "node_type": "Knee",
+        "description": "longer than wide"
+      },
+      {
+        "expr": "radius < 0.02",
+        "node_type": "Knee"
+      }
+    ]
+  },
+  "graph": {
+    "space": {
+      "name": "fixtures/chain",
+      "hash": "sha256:a293076b701ad996b5dc4d57e3a70ce5ffcb83330bcfb5f208d7158405608187"
+    },
+    "parameters": {
+      "density": 1200
+    },
+    "nodes": {
+      "t": {
+        "type": "Torso"
+      },
+      "k1": {
+        "type": "Knee"
+      },
+      "k2": {
+        "type": "Knee",
+        "features": {
+          "len": 0.03
+        }
+      },
+      "f1": {
+        "type": "Foot"
+      },
+      "k3": {
+        "type": "Knee"
+      }
+    },
+    "edges": {
+      "e0": {
+        "type": "torso_knee",
+        "parent": "t",
+        "child": "k1",
+        "parent_port": "slot0"
+      },
+      "e1": {
+        "type": "knee_knee",
+        "parent": "k1",
+        "child": "k2"
+      },
+      "e2": {
+        "type": "knee_foot",
+        "parent": "k2",
+        "child": "f1"
+      },
+      "e3": {
+        "type": "torso_knee",
+        "parent": "t",
+        "child": "k3",
+        "parent_port": "slot1"
+      }
+    }
+  }
+}

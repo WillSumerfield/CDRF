@@ -1,0 +1,45 @@
+---
+title: MJCF converter
+tags: [leaf]
+---
+## Summary
+Writes a graph as MuJoCo XML: the robot alone, ready to include in your own scene with a floor and lights. It is
+tested against the VSim converter on a fixed set of codesigner bodies (Simple, Basic and hand): compiled by MuJoCo,
+they match what VSim imports in link masses, centres and inertias (in one common frame), joints and motors.
+Cylinders are swapped for capsules first.
+
+```python
+from cdrf.convert import mjcf
+mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.xml.json
+```
+
+## Details
+- **Bodies** are the VSim converter's links, frames parallel to the base node's; joints in series get stage bodies
+  (`mujoco:stage_mass`, `mujoco:stage_inertia`), with a contact exclusion between the two links they join unless
+  the edge says `collide: true`.
+- **Base.** Floating: a `<freejoint/>`. Anchored: hangs on the world through its anchor's joints.
+- **Inertia** is always the resolved one written out (`inertiafromgeom="false"`).
+- **Shapes** keep their kind (a cylinder is a cylinder); MuJoCo collides a mesh's convex hull.
+- **Contact.** If any friction is stated, sliding (`dynamic`, else `static`), torsional and rolling are all written,
+  with MuJoCo's defaults for the unstated ones. MuJoCo uses torsional friction only from `condim` 4 and
+  rolling only at 6 (the default is 3). `condim` is the task's setting, so it isn't written. Soft contact (`solref`) needs both stiffness and damping; one
+  alone is reported as dropped.
+- **Drives.** `torque` drives are `<motor>`s with `gear` and `ctrlrange`; `effort` is the joint's
+  `actuatorfrcrange`. Joint dynamics map to `stiffness springref damping frictionloss armature`.
+- **Sensors.** `touch`, `force`, `torque`, `imu`, `magnetometer`, `velocimeter` and `frame` are written.
+- **Exclusions** are written as `<exclude>`, except between a body and its parent where MuJoCo already skips them.
+  It doesn't when the parent is welded to the world, so a fixed base gets one for each child it shouldn't hit.
+- **Reports** velocity limits, `time_constant`, control modes other than torque, sensor noise, restitution, textures,
+  collision groups, other sensors and deformables, plus what [[Pipeline/Converters/index|every converter]] reports.
+- **Refuses** what every converter does: see [[Pipeline/Converters/index|Converters]]. Closing cycles with equality
+  constraints isn't built yet.
+- **Meshes** are copied beside the file; ASCII STLs are rewritten as binary, the only STL MuJoCo reads.
+- Solver settings aren't written, so MuJoCo's defaults stand. The `mujoco:` features read are `stage_mass`,
+  `stage_inertia` and `touch_radius`.
+
+## Reference
+- [[Reference/09 Converters#11.6 MJCF|§11.6 MJCF]]
+
+## Relates To
+- [[Pipeline/Converters/index|Converters]]: parent
+- [[VSim converter]]: the shared link tree

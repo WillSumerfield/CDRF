@@ -1,0 +1,173 @@
+{
+  "cdrf": "1.0",
+  "meta": {
+    "description": "A base, a palm that branches into two fingers, a scaled mesh."
+  },
+  "space": {
+    "name": "fixtures/palm",
+    "parameters": {
+      "tip": {
+        "type": "enum",
+        "default": "round",
+        "values": ["round", "flat"]
+      }
+    },
+    "node_types": {
+      "Base": {
+        "features": {
+          "anchor": {
+            "type": "anchor",
+            "default": "fixed",
+            "values": {
+              "fixed": {
+                "joints": []
+              },
+              "free": null
+            }
+          }
+        },
+        "ports": {
+          "slot0": {}
+        }
+      },
+      "Palm": {
+        "features": {
+          "s": {
+            "type": "real",
+            "default": 1,
+            "min": 0.5,
+            "max": 2,
+            "shared": true,
+            "description": "palm scale"
+          },
+          "note": {
+            "type": "string",
+            "value": "palm v2"
+          },
+          "tag": {
+            "type": "string",
+            "default": ""
+          }
+        },
+        "ports": {
+          "in": {},
+          "f0": {
+            "xyz": ["${0.04 * s}", 0.01, 0]
+          },
+          "f1": {
+            "xyz": ["${0.04 * s}", -0.01, 0]
+          }
+        },
+        "body": {
+          "inertial": {
+            "mass": 0.05,
+            "com": [0.02, 0, 0],
+            "inertia": {
+              "ixx": 1e-05,
+              "iyy": 2e-05,
+              "izz": 2e-05
+            }
+          },
+          "scaling": "uniform-density",
+          "scale": ["${s}", "${s}", "${s}"],
+          "visual": [
+            {
+              "mesh": {
+                "path": "meshes/palm.stl"
+              },
+              "color": [0.8, 0.8, 0.8, 1]
+            }
+          ]
+        },
+        "drives": {
+          "main": {
+            "control": "position",
+            "gains": {
+              "kp": 10,
+              "kd": 1
+            }
+          }
+        }
+      },
+      "Finger": {
+        "ports": {
+          "in": {}
+        },
+        "body": {
+          "collision": [
+            {
+              "capsule": {
+                "radius": 0.005,
+                "length": 0.03
+              },
+              "density": 1000
+            }
+          ]
+        },
+        "drives": {
+          "main": {
+            "control": "torque"
+          }
+        }
+      },
+      "Block": {
+        "ports": {
+          "in": {}
+        },
+        "body": {
+          "scale": [2, 1, 1],
+          "collision": [
+            {
+              "mesh": {
+                "path": "meshes/palm.stl"
+              },
+              "density": 500
+            }
+          ]
+        }
+      }
+    },
+    "edge_types": {
+      "base_palm": {
+        "parent": "Base",
+        "child": "Palm",
+        "parent_port": "slot0"
+      },
+      "palm_finger_f0": {
+        "parent": "Palm",
+        "child": "Finger",
+        "parent_port": "f0",
+        "joints": [
+          {
+            "type": "revolute",
+            "driver": "child",
+            "axis": [0, 0, 1],
+            "limit": [0, 1.5]
+          },
+          {
+            "type": "revolute",
+            "driver": "parent",
+            "axis": [0, 1, 0],
+            "limit": [-0.3, 0.3]
+          }
+        ]
+      },
+      "palm_finger_f1": {
+        "parent": "Palm",
+        "child": "Finger",
+        "parent_port": "f1",
+        "joints": [
+          {
+            "type": "revolute",
+            "driver": "child",
+            "axis": [0, 0, 1],
+            "limit": [0, 1.5]
+          }
+        ]
+      }
+    },
+    "assets": {
+      "meshes/palm.stl": "sha256:ce10e0a33de9cea6e246d0e0343fe590fececb7d406b2eae8f64218a5405ee10"
+    }
+  }
+}

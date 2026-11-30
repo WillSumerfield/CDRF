@@ -1,0 +1,104 @@
+{
+  "cdrf": "1.0",
+  "meta": {"description": "A tendon-driven gripper space: a palm on rails, fingers of coupled phalanges, a soft pad.",
+           "license": "Apache-2.0"},
+  "space": {
+    "name": "examples/gripper",
+    "parameters": {
+      "phalanx": {"type": "group", "value": ["Proximal", "Distal"]}
+    },
+    "materials": {
+      "aluminium": {"density": 2700, "friction": {"static": 0.6, "dynamic": 0.5}},
+      "silicone":  {"density": 1100, "friction": {"static": 1.2, "dynamic": 1.0},
+                    "elastic": {"youngs_modulus": 1e6, "poisson_ratio": 0.45, "damping": 0.01}}
+    },
+    "node_types": {
+      "Palm": {
+        "features": {
+          "anchor": {"type": "anchor", "value": "rails", "values": {
+            "rails": {"frame": {"xyz": [0, 0, 0.1]}, "joints": [
+              {"type": "prismatic", "axis": [1, 0, 0], "driver": "self.slide", "limit": [-0.5, 0.5]},
+              {"type": "revolute",  "axis": [0, 0, 1], "driver": "self.yaw",   "limit": [-1, 1]}]}
+          }}
+        },
+        "ports": {"f0": {"xyz": [0.02, 0.02, 0], "rpy": [0, "${pi/2}", 0]},
+                  "f1": {"xyz": [0.02, -0.02, 0], "rpy": [0, "${pi/2}", 0]}},
+        "sites": {"anchor0": {"xyz": [0.015, 0.02, 0.005]},
+                  "anchor1": {"xyz": [0.015, -0.02, 0.005]},
+                  "camera":  {"xyz": [0, 0, -0.01], "sensor": {"kind": "camera", "fov": 1.2, "resolution": [64, 64]}},
+                  "imu":     {"sensor": {"kind": "imu", "noise": 0.01}}},
+        "body": {"collision": [{"box": {"size": [0.04, 0.06, 0.01]}, "material": "aluminium", "group": "palm"}]},
+        "drives": {"slide": {"control": "position", "gains": {"kp": 200, "kd": 20}, "effort": 50},
+                   "yaw":   {"control": "position", "gains": {"kp": 20, "kd": 2}, "effort": 5}}
+      },
+      "Proximal": {
+        "features": {"length": {"type": "real", "min": 0.02, "max": 0.06, "default": 0.04, "unit": "m"}},
+        "ports": {"in": {}, "out": {"xyz": ["${length}", 0, 0]}},
+        "sites": {"pulley": {"xyz": ["${length/2}", 0, 0.006], "wrap": {"cylinder": {"radius": 0.004, "length": 0.01}}}},
+        "body": {"collision": [{"frame": {"xyz": ["${length/2}", 0, 0]}, "box": {"size": ["${length}", 0.012, 0.01]},
+                                "material": "aluminium", "group": "finger"}]}
+      },
+      "Distal": {
+        "features": {"length": {"type": "real", "min": 0.015, "max": 0.04, "default": 0.025, "unit": "m"}},
+        "ports": {"in": {}, "pad": {"xyz": ["${length}", 0, 0]}},
+        "sites": {"insertion": {"xyz": ["${length*0.8}", 0, 0.005]},
+                  "tip": {"xyz": ["${length}", 0, 0], "sensor": {"kind": "touch"}}},
+        "body": {"collision": [{"frame": {"xyz": ["${length/2}", 0, 0]}, "box": {"size": ["${length}", 0.012, 0.01]},
+                                "material": "aluminium", "group": "finger"}]}
+      },
+      "Pad": {
+        "ports": {"in": {}},
+        "body": {"deformable": {"kind": "cable", "material": "silicone", "length": 0.01, "radius": 0.004,
+                                "segments": 4}}
+      }
+    },
+    "edge_types": {
+      "palm_proximal": {"parent": "Palm", "parent_port": "re:f[0-9]", "child": "Proximal",
+                        "joints": [{"type": "revolute", "driver": "none", "axis": [0, 1, 0], "limit": [0, 1.6],
+                                    "dynamics": {"stiffness": 0.05, "spring_ref": 0, "damping": 0.01}}]},
+      "proximal_distal": {"parent": "Proximal", "child": "Distal",
+                          "joints": [{"type": "revolute", "driver": "none", "axis": [0, 1, 0], "limit": [0, 1.6]}]},
+      "distal_pad": {"parent": "Distal", "parent_port": "pad", "child": "Pad",
+                     "compliance": {"stiffness": [1e4, 1e4, 1e4, 20, 20, 20], "damping": [5, 5, 5, 0.05, 0.05, 0.05]}}
+    },
+    "hyperedge_types": {
+      "flexor": {
+        "kind": "spatial_tendon",
+        "members": {"base": {"node": "Palm"}, "mid": {"node": "Proximal"}, "tip": {"node": "Distal"}},
+        "route": [{"site": "base.anchor0"}, {"wrap": "mid.pulley"}, {"site": "tip.insertion"}],
+        "rest_length": 0.07, "stiffness": 200, "damping": 1, "limit": [0.04, 0.09],
+        "drive": {"control": "position", "gains": {"kp": 50, "kd": 1}, "effort": 20}
+      },
+      "curl": {
+        "kind": "coupling",
+        "members": {"a": {"edge": "palm_proximal"}, "b": {"edge": "proximal_distal"}},
+        "joints": [{"member": "a", "index": 0}, {"member": "b", "index": 0}],
+        "ratio": 0.7, "offset": 0
+      }
+    },
+    "collision": {
+      "groups": {"palm": {"collides_with": ["world"]}, "finger": {"collides_with": ["world", "finger"]}},
+      "exclude": [["Palm", "@phalanx"]]
+    }
+  },
+  "graph": {
+    "space": {"name": "examples/gripper", "hash": "sha256:85ca58755f79892fc1e9dcb741d6a7f0453ea0a6cad322430e188b2aa9efb63e"},
+    "nodes": {
+      "palm": {"type": "Palm"},
+      "p0": {"type": "Proximal"}, "d0": {"type": "Distal", "features": {"length": 0.03}}, "pad0": {"type": "Pad"},
+      "p1": {"type": "Proximal", "features": {"length": 0.05}}, "d1": {"type": "Distal"}
+    },
+    "edges": {
+      "e0": {"type": "palm_proximal", "parent": "palm", "parent_port": "f0", "child": "p0"},
+      "e1": {"type": "proximal_distal", "parent": "p0", "child": "d0"},
+      "e2": {"type": "distal_pad", "parent": "d0", "parent_port": "pad", "child": "pad0"},
+      "e3": {"type": "palm_proximal", "parent": "palm", "parent_port": "f1", "child": "p1"},
+      "e4": {"type": "proximal_distal", "parent": "p1", "child": "d1"}
+    },
+    "hyperedges": {
+      "t0": {"type": "flexor", "members": {"base": "palm", "mid": "p0", "tip": "d0"}},
+      "c0": {"type": "curl", "members": {"a": "e0", "b": "e1"}},
+      "c1": {"type": "curl", "members": {"a": "e3", "b": "e4"}}
+    }
+  }
+}

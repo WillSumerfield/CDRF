@@ -1,0 +1,52 @@
+{
+  "cdrf": "1.0",
+  "graph": {
+    "space": {
+      "name": "fixtures/palm",
+      "hash": "sha256:ee79865f38b81fc77bb69ad80e4b6c4a6f0a617aaeed876c18fa287af2cef463",
+      "path": "palm.cdrf"
+    },
+    "shared": {
+      "Palm": {
+        "s": 1.5
+      }
+    },
+    "nodes": {
+      "b": {
+        "type": "Base"
+      },
+      "p": {
+        "type": "Palm",
+        "features": {
+          "tag": "x"
+        }
+      },
+      "i": {
+        "type": "Finger"
+      },
+      "m": {
+        "type": "Finger"
+      }
+    },
+    "edges": {
+      "e0": {
+        "type": "base_palm",
+        "parent": "b",
+        "child": "p",
+        "parent_port": "slot0"
+      },
+      "e1": {
+        "type": "palm_finger_f0",
+        "parent": "p",
+        "child": "i",
+        "parent_port": "f0"
+      },
+      "e2": {
+        "type": "palm_finger_f1",
+        "parent": "p",
+        "child": "m",
+        "parent_port": "f1"
+      }
+    }
+  }
+}

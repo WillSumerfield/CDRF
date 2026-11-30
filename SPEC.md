@@ -1,0 +1,862 @@
+# CDRF 1.0 — Co-Design Robot Format
+
+<!-- Generated from wiki/content/Reference by wiki/build_spec.py: edit those pages, not this file. -->
+
+CDRF describes co-designed robots: a **space** of parts and the ways they may join, and **graphs**, robots drawn
+from a space. It is simulator-neutral; converters turn a graph into a simulator's own robot file.
+
+The structure of a file is defined by `src/cdrf/schema/cdrf.schema.json` (JSON Schema 2020-12). This specification
+defines what the structure means and the rules the schema cannot express. Where they disagree, this specification is
+wrong and should be fixed. The key words **must**, **must not** and **may** are normative.
+
+Examples: `examples/walker.cdrf` (a planar walker), `examples/gripper.cdrf` (rails, tendons, couplings, a soft pad).
+
+---
+
+## 1. Terms
+
+| Term | Meaning |
+|---|---|
+| **Space** | node, edge and hyperedge types, their features, materials, collision rules, constraints, assets |
+| **Graph** | one robot from a space: nodes, edges, hyperedges, and values for free features. No root |
+| **Node type** / **node** | a kind of rigid or deformable part / one part in a graph |
+| **Edge type** / **edge** | a permitted join between two node types / one join in a graph, from a parent port to a child port |
+| **Hyperedge type** / **hyperedge** | an element spanning several nodes or edges: coupling, tendon or linkage |
+| **Feature** | a named, typed variable; fixed in the space or free (set by the graph) |
+| **Port** | a named frame on a node type where an edge attaches |
+| **Site** | a named frame on a node type for sensors, tendon routes, wraps and thrust |
+| **Drive** | an actuator belonging to a node type |
+| **Driver** | the drive that turns a joint: the parent's, the child's, or none (passive) |
+| **Anchor** | how a node is held to the world; a feature of type `anchor` |
+| **Converter** | a program that writes a graph as a simulator file |
+
+---
+
+## 2. Files
+
+A `.cdrf` file is UTF-8 JSON (RFC 8259) whose top level has:
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `cdrf` **req** | `"1.0"` | — | format version |
+| `meta` | `description`, `authors`, `license`, `url` | — | about the file; not part of the space hash |
+| `space` | a space (§4–§9) | — | the parts and how they join |
+| `graph` | a graph (§10) | — | one robot |
+
+1. At least one of `space` and `graph` **must** be present.
+2. Unknown keys are refused everywhere except inside `config` (§4); user data goes in features (§3.3).
+3. **Assets** (meshes, textures) are files referenced by path relative to the `.cdrf` that lists them, using `/`,
+   never absolute and never containing a `..` segment. A space and its assets are shared as one directory.
+4. **Units** are SI: m, kg, s, rad, N, N·m, Pa. Angles are radians.
+
+**Frames** are objects:
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `xyz` | 3 numbers, m | `[0, 0, 0]` | origin |
+| `rpy` | 3 numbers, rad | identity | fixed-axis X then Y then Z (URDF): `R = Rz(yaw)·Ry(pitch)·Rx(roll)` |
+| `quat` | `[x, y, z, w]`, unit norm within 1e-6 | identity | rotation; instead of `rpy` |
+
+A frame given *in* frame F maps coordinates in the new frame to coordinates in F.
+
+**Identifiers:**
+
+| What | Form |
+|---|---|
+| node, edge, hyperedge ids; port and site ids | `[A-Za-z0-9_.-]+`, unique within their kind |
+| type and material names | `[A-Za-z0-9_.\-/]+`, unique within their kind; referenced from imports as `alias:Name` |
+| features, parameters, drives, roles, groups, import aliases | `[A-Za-z_][A-Za-z0-9_]*`; a feature may be `sim:name` (§3.3) |
+
+---
+
+## 3. Values
+
+### 3.1 Expressions
+
+A field marked **E** holds either a literal or an expression string. A string containing `${…}` is an
+expression:
+
+- exactly one `${…}` and nothing else yields the expression's value (number, bool or string);
+- `${…}` inside a longer string is replaced by the value's text, yielding a string (e.g. a mesh path). A number
+  is written as ECMAScript writes it (`3`, not `3.0`); a bool as `true` or `false`.
+
+Grammar inside `${}`:
+
+```
+expr    := cond
+cond    := or ( "?" expr ":" expr )?
+or      := and ( "||" and )*
+and     := not ( "&&" not )*
+not     := "!" not | cmp
+cmp     := sum ( ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) sum )?
+sum     := term ( ( "+" | "-" ) term )*
+term    := unary ( ( "*" | "/" ) unary )*
+unary   := "-" unary | power
+power   := atom ( "**" unary )?
+atom    := number | string | "true" | "false" | "pi" | name | call | "(" expr ")"
+name    := ident ( "." ident )? | alias ":" ident
+call    := func "(" expr ( "," expr )* ")"
+func    := sin cos tan asin acos atan atan2 sqrt abs min max clamp
+string  := "'" [^']* "'"
+```
+
+1. A `name` is one token: `a.b` and `a:b` take no spaces, so a conditional with names around its `:` is written
+   `c ? a : b`.
+2. Numbers are IEEE doubles; `**` is right-associative.
+3. `==` and `!=` compare numbers, bools or strings; the others numbers only. `&&`, `||` and `?:` short-circuit.
+4. There are no loops, assignments or user functions, and an implementation **must not** evaluate expressions as
+   host-language code.
+5. Division by zero, a domain error or a type mismatch is an error naming the field.
+
+### 3.2 Scope
+
+A bare `name` resolves, in order, to the element's own feature, then a space parameter (§5). A feature with the same
+name as a parameter is refused, so the order never matters. Dotted names read another element's features:
+
+| Where | Reads |
+|---|---|
+| node type (ports, sites, body, drives) | own features; parameters |
+| edge type (`mate`, joints, `compliance`, `where`) | own features; `parent.<f>`, `child.<f>`; parameters |
+| hyperedge type | own features; `<role>.<f>` for each member role; parameters |
+| material | parameters |
+| constraint | parameters; with `node_type`, as inside that node type |
+| imported parameters | `alias:name` |
+
+1. An expression in an edge type whose `parent` or `child` is a pattern **must** read only features that **every**
+   matched type defines; otherwise the space is invalid (checked when the space is loaded, not when a graph is
+   built). The same holds for hyperedge roles.
+2. No expression can read a node's position in a graph, so a type means the same thing wherever it is used.
+
+### 3.3 Features
+
+A feature is declared in an element's `features` object (in `parameters` for the space):
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `type` **req** | `real`, `integer`, `bool`, `enum`, `string`, `anchor` (and `group`, parameters only, §5) | — | the feature's type |
+| `value` | in the domain | — | **fixed**: the value everywhere; a graph **must not** set it |
+| `default` | in the domain | — | **free**: the value when the graph sets none |
+| `min`, `max` | numbers; `real` and `integer` only | unbounded | inclusive bounds |
+| `values` | `enum`: the allowed strings; `anchor`: name → anchor (§6.5) | — | the domain; required for both, not allowed on other types |
+| `shared` | bool; free only | `false` | one value per type for the whole graph (in `graph.shared`) instead of one per node |
+| `unit`, `description` | text | — | documentation |
+
+1. Exactly one of `value` and `default` **must** be present, and it **must** lie in the domain.
+2. Feature values are literals, never expressions.
+3. A feature that no expression and no spec field reads is a **user feature**: CDRF gives it no meaning, validates
+   its domain, and converters pass it through (§11.4).
+4. A feature named `sim:name` (lower-case prefix, e.g. `mujoco:solref`, `vsim:rest_offset`) is meant for that
+   simulator's converter; other converters ignore it.
+5. **Spec features.** One feature name has meaning to CDRF itself: `anchor` (§6.5), which **must** have type `anchor`.
+
+### 3.4 Patterns
+
+Wherever a field selects types (edge type ends, hyperedge members, groups, collision exclusions):
+
+| Form | Matches |
+|---|---|
+| `"Name"`, `"alias:Name"` | that type |
+| `"@group"`, `"@alias:group"` | every pattern in that group, recursively; a group cycle is refused |
+| `"re:<regex>"` | every type whose whole name matches `<regex>` |
+| `[p, …]` | the union |
+
+1. `<regex>` uses only syntax shared by Python `re` and ECMAScript: literals, `.`, classes `[…]`, `\d \w \s`,
+   anchors, `* + ? {m,n}`, alternation and non-capturing groups.
+2. Regexes match names in the current space; an imported type is matched as `alias:Name`.
+3. A pattern that matches nothing is refused.
+4. Port fields take a port id or `re:<regex>` over port ids.
+
+---
+
+## 4. Space
+
+```json
+"space": {"name": "…", "config": {…}, "imports": {…}, "parameters": {…}, "materials": {…},
+          "node_types": {…}, "edge_types": {…}, "hyperedge_types": {…}, "collision": {…},
+          "constraints": […], "assets": {…}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `name` **req** | string without spaces | — | who builds bodies from this space (below) |
+| `config` | any JSON object | — | for a `codesigner/` space, how its library was set up |
+| `imports` | alias → import (§4.1) | `{}` | other spaces used here |
+| `parameters` | name → feature (§5) | `{}` | space-wide features |
+| `materials` | name → material (§7.1) | `{}` | what shapes are made of |
+| `node_types` | name → node type (§6) | `{}` | the kinds of part |
+| `edge_types` | name → edge type (§7.2) | `{}` | the permitted joins |
+| `hyperedge_types` | name → hyperedge type (§8) | `{}` | couplings, tendons, linkages |
+| `collision` | groups and exclusions (§9.1) | — | which parts collide |
+| `constraints` | list (§9.2) | `[]` | rules every graph keeps |
+| `assets` | path → hash (§4.2) | `{}` | every file the space uses |
+
+1. A `name` beginning `codesigner/` means the codesigner library of that registry name builds the bodies, and
+   `config` records how it was set up (its descriptor and mount); a reader that has that library **must** refuse a space that differs from what the
+   library writes today, naming the differences.
+2. Any other name is a free label, and the space is identified by its name together with its hash (§12).
+
+### 4.1 Imports
+
+```json
+"imports": {"acme": {"name": "acme/fingers", "hash": "sha256:…", "path": "../fingers.cdrf"}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `name` **req** | string | — | the imported space's name |
+| `hash` **req** | `sha256:…` | — | the imported space's hash (§12) |
+| `path` | relative path | — | where to find it, relative to this file |
+
+1. Each import makes another space's node types, edge types, hyperedge types, materials, groups and parameters
+   available as `acme:Name`, `@acme:group`, `acme:param`.
+2. The imported space **must** hash to `hash`. A reader **may** also find it by name and hash.
+3. Imported types keep their own scope: their expressions read their own space's parameters.
+4. Imported constraints apply. A graph sets an imported parameter as `"acme:param"`.
+5. Import cycles are refused.
+
+### 4.2 Assets
+
+```json
+"assets": {"meshes/knee.obj": "sha256:3b7e…"}
+```
+
+Every file the space references **must** be listed, with the lower-case hex SHA-256 of its bytes. A missing file or a
+wrong hash is refused.
+
+---
+
+## 5. Parameters
+
+Space-wide features (§3.3). A free parameter takes one value per graph, set in `graph.parameters`. A parameter of type
+`group` is always fixed and its `value` is a list of patterns, referenced as `@name`:
+
+```json
+"parameters": {"scale": {"type": "real", "min": 0.5, "max": 2, "default": 1},
+               "limb": {"type": "group", "value": ["Knee", "re:^Cap/.*"]}}
+```
+
+---
+
+## 6. Node types
+
+```json
+"node_types": {"Effector/Knee": {"features": {…}, "ports": {…}, "sites": {…}, "body": {…}, "drives": {…}}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `features` | name → feature (§3.3) | `{}` | the type's own features |
+| `torso` | bool | `false` | its nodes may be a graph's **torso** |
+| `ports` **E** | id → frame (§6.1) | `{}` | where edges attach |
+| `sites` **E** | id → site (§6.2) | `{}` | sensors, tendon routes, wraps, thrust |
+| `body` **E** | rigid or deformable body (§6.3) | none: massless | what it is made of |
+| `drives` **E** | name → drive (§6.4) | `{}` | its actuators |
+| `description` | text | — | documentation |
+
+1. Each node has its own frame (the **node frame**); every frame below is given in it.
+2. `torso: true` marks a type whose nodes may be a graph's **torso** (§10): the part a robot is built out from,
+   which tree converters make the base. A torso type **may** still appear as an ordinary node elsewhere.
+
+### 6.1 Ports **E**
+
+`ports` maps a port id to a frame. Each port carries at most one edge in a graph.
+
+### 6.2 Sites **E**
+
+`sites` maps a site id to a frame (inline `xyz`/`rpy`/`quat`) plus, optionally:
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `sensor.kind` **req** | below | — | what the sensor reads |
+| `sensor.noise` | ≥ 0 | `0` | standard deviation of additive Gaussian noise |
+| `sensor.fov` | rad | — | field of view; `camera` only, where it is required |
+| `sensor.resolution` | `[w, h]` | — | pixels; `camera` only, where it is required |
+| `sensor.max_range` | ≥ 0, m | — | furthest reading; `rangefinder` only |
+| `wrap` | `{"sphere": {radius}}` or `{"cylinder": {radius, length}}` | — | a surface a spatial tendon wraps around (§8); cylinder axis along the site's z |
+
+| `kind` | Reads |
+|---|---|
+| `force`, `torque` | the load the site's node transmits through its edge toward the converter's base (§11.2), in the site frame |
+| `imu` | accelerometer + gyro |
+| `touch` | normal force on the node's shapes near the site |
+| `camera` | an image looking along the site's +x |
+| `rangefinder` | distance along +x |
+| `magnetometer` | the magnetic field |
+| `velocimeter` | the site's linear velocity |
+| `frame` | the site's pose |
+
+Joint position and velocity, and actuator force, are always observable and need no sensor.
+
+### 6.3 Body
+
+A node is massless with no `body`. Otherwise its body is **rigid** or **deformable**.
+
+**Rigid:**
+
+| Field **E** | Value | Default | Meaning |
+|---|---|---|---|
+| `collision` | list of collision shapes | `[]` | shapes the simulator collides |
+| `visual` | list of visual shapes | the collision shapes | shapes the simulator draws |
+| `inertial.mass` **req** | ≥ 0, kg | — | explicit mass |
+| `inertial.com` | 3 numbers, node frame | `[0, 0, 0]` | centre of mass |
+| `inertial.inertia` | `ixx iyy izz` (**req**), `ixy ixz iyz` (default `0`) | zero: a point mass | about the COM, in node axes |
+| `scale` | `[sx, sy, sz]` | `[1, 1, 1]` | applied to every mesh in the body, about the node origin, in node axes |
+| `scaling` | `none`, `uniform-density`, `fixed-mass` | `none` | how an explicit `inertial` follows `scale` (§6.3.1) |
+
+A non-uniform `scale` on a mesh whose frame is rotated against the node axes would shear it, and is refused.
+
+**Collision shape:**
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `frame` | frame | identity | the shape's frame in the node frame |
+| one geometry **req** | below | — | its size and kind |
+| `material` | material name (§7.1) | none | what it is made of |
+| `friction`, `restitution`, `contact` | as in a material | the material's | override for this shape. The whole field is replaced: a `friction` with only `dynamic` drops the material's other coefficients |
+| `density` | ≥ 0, kg/m³ | the material's | override for this shape |
+| `group` | collision group (§9.1) | `default` | which shapes it collides with |
+
+**Visual shape:** a `frame`, exactly one geometry, `color` (rgba in [0, 1]) and/or `texture` (an asset path).
+
+**Geometries** (in the shape's frame):
+
+| Geometry | Fields | Meaning |
+|---|---|---|
+| `box` | `size` | full extents x y z, centred |
+| `sphere` | `radius` | centred |
+| `cylinder` | `radius`, `length` | axis along z, centred |
+| `capsule` | `radius`, `length` | axis along z, centred; `length` excludes the caps |
+| `ellipsoid` | `radii` | semi-axes x y z |
+| `mesh` | `path`, `convex` | an asset; units m. `convex`: `hull` (default, its convex hull), `decompose` (a convex decomposition), `exact` (as given, for simulators that support it; otherwise the converter reports it) |
+
+**Mass.**
+
+1. With `inertial`, the body has exactly that mass and inertia.
+2. Without it, each collision shape contributes `density × volume` (its own `density`, else its material's) with
+   the inertia of a uniform solid, and the body's mass is the sum; a shape with neither contributes nothing.
+3. A body with collision shapes but no mass anywhere is refused.
+
+**Deformable:**
+
+```json
+"body": {"deformable": {"kind": "volume", "mesh": "meshes/pad.msh", "material": "silicone"}, "visual": […]}
+```
+
+| `kind` | Needs |
+|---|---|
+| `volume` | `mesh`: a tetrahedral mesh (Gmsh `.msh` or `.vtk`) |
+| `shell` | `mesh`: a triangle surface mesh, `thickness` |
+| `cable` | `length`, `radius`, `segments`; along the node's +x from its origin |
+
+1. Its `material` **must** have `elastic` (§7).
+2. Mass is density × volume.
+3. Each port attaches to the mesh vertices within 1 mm of the port origin (at least the nearest one).
+
+#### 6.3.1 Inertia scaling
+
+With `inertial` and `scale` both present, `inertial` describes the body at scale 1 and the rule applies. Let
+`D = diag(sx, sy, sz)`, `m` the mass, `c` the COM, `I` the inertia about `c` in node axes, and `S = ½·tr(I)·𝟙 − I` its
+second moment:
+
+| `scaling` | mass | COM | second moment |
+|---|---|---|---|
+| `none` | `m` | `c` | `S` (write expressions instead) |
+| `uniform-density` | `det(D)·m` | `D·c` | `det(D)·D·S·D` |
+| `fixed-mass` | `m` | `D·c` | `D·S·D` |
+
+and the scaled inertia is `I′ = tr(S′)·𝟙 − S′`. For uniform `s`: `uniform-density` gives mass ×s³ and inertia ×s⁵;
+`fixed-mass` inertia ×s².
+
+### 6.4 Drives **E**
+
+`drives` maps a drive name to an actuator; `main` is the one a joint uses unless it names another (§7.2).
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `control` **req** | `torque`, `position`, `velocity`, `pneumatic`, `muscle`, `adhesion` | — | control mode |
+| `gear` | number | `1` | action → actuation: an action `u` gives `gear·u` N·m (revolute) or N (prismatic, tendon, site) |
+| `effort` | ≥ 0 | unlimited | max \|force or torque\| |
+| `velocity` | ≥ 0 | unlimited | max \|joint speed\| |
+| `action_range` | `[lo, hi]` | unlimited | the action is clipped to it |
+| `time_constant` | s | `0` | first-order lag τ from action to actuation |
+| `gains` | `kp`, `kd`, `ki`, each ≥ 0 and optional | — | for `position` (target = action) and `velocity` (target = action) |
+| `pneumatic` | `area` (**req**) m², `bias` [b0, b1, b2] | — | a cylinder whose pressure follows the action with lag τ; force = area·pressure |
+| `muscle` | `range`, `force`, `scale`, `lmin`, `lmax`, `vmax`, `fpmax`, `fvmax` | — | MuJoCo's muscle model |
+| `adhesion` | `force` (**req**), N | — | pulls the node's own collision shapes toward whatever they touch, scaled by the action |
+| `transmission` | `"joint"` or `{"site", "direction"}`; `direction` defaults to the site's +z | `"joint"` | `joint`: acts on the joints and tendons that name this drive. `site`: a force (or thrust) at a site, along `direction` in the site frame |
+| `axis`, `limit`, `dynamics` | as on a joint (§7.2); `axis` in the node frame | — | defaults for every joint this drive turns; missing `dynamics` fields are `0` |
+
+1. `gains` is allowed only with `position` and `velocity`.
+2. The `pneumatic`, `muscle` and `adhesion` blocks are allowed only with their control mode, where they are required.
+3. An `adhesion` or site-transmission drive acts on its own node and is named by no joint.
+
+### 6.5 Anchors
+
+A node type **may** declare a feature named `anchor` of type `anchor`. Its `values` map option names to `null` (the
+node floats) or an anchor:
+
+```json
+{"frame": {"xyz": [0, 0, 0.1]},
+ "joints": [{"type": "prismatic", "axis": [1, 0, 0], "driver": "self.slide", "limit": [-0.5, 0.5]}]}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `frame` | frame | identity | the node's anchor frame |
+| `joints` **req** | list of joints (§7.2), `driver` `self`, `self.<drive>` or `none`; may be empty | — | from the **world frame** to `frame`, in order |
+
+1. An empty `joints` list welds the node to the world. A node type without an `anchor` feature always floats.
+2. An axis written on an anchor joint is in the world frame; one inherited from a drive is mapped from the node
+   frame at zero position.
+3. Any number of nodes **may** be anchored.
+4. Where the world frame sits (the spawn pose) is not part of CDRF.
+
+---
+
+## 7. Materials and edge types
+
+### 7.1 Materials **E**
+
+```json
+"materials": {"pla": {"density": 1250, "friction": {"static": 0.6, "dynamic": 0.5, "torsional": 0.005,
+                      "rolling": 0.0001}, "restitution": 0.1, "contact": {"stiffness": 1e5, "damping": 50}}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `density` | ≥ 0, kg/m³ | none: shapes using it add no mass (§6.3) | mass per volume of shapes using it |
+| `friction.static` | ≥ 0 | converter's † | static coefficient |
+| `friction.dynamic` | ≥ 0 | converter's | sliding coefficient |
+| `friction.torsional` | ≥ 0, m | converter's | resistance to spinning |
+| `friction.rolling` | ≥ 0, m | converter's | resistance to rolling |
+| `restitution` | 0 … 1 | converter's | bounce |
+| `contact.stiffness` | ≥ 0, N/m | converter's | soft-contact spring |
+| `contact.damping` | ≥ 0, N·s/m | converter's | soft-contact damper |
+| `elastic.youngs_modulus` * | ≥ 0, Pa | — | stiffness of a deformable body |
+| `elastic.poisson_ratio` * | (−1, 0.5) | — | lateral strain ratio |
+| `elastic.damping` | ≥ 0 | — | internal damping |
+
+\* required when `elastic` is given; `elastic` is required by deformable bodies (§6.3).
+
+† a **converter** is the program that writes a graph as one simulator's robot file (§11). "Converter's" means that
+simulator's own default, or the value its converter picks, which the converter **must** report (§11.4).
+
+1. When two shapes touch, the converter's simulator combines their materials by its own rule.
+2. A contact field (`friction`, `restitution`, `contact`) missing from a material, or on a shape with no material,
+   takes the converter's default.
+3. Expressions in a material read only parameters (§3.2).
+
+### 7.2 Edge types
+
+```json
+"edge_types": {"knee_any": {"parent": "Effector/Knee", "child": "re:.*", "parent_port": "out", "child_port": "in",
+               "where": "child.mount == 'up'", "mate": {…}, "joints": […], "compliance": {…}, "collide": false,
+               "features": {…}}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `parent` **req** | pattern (§3.4) | — | node types allowed as parent |
+| `child` **req** | pattern | — | node types allowed as child |
+| `parent_port` | port id or `re:` pattern | `out` | parent ports allowed |
+| `child_port` | port id or `re:` pattern | `in` | child ports allowed |
+| `where` | boolean expression | — | the type applies only where it is true; absent, it always applies |
+| `mate` **E** | frame | identity | the child port's frame in the parent port's frame, with every joint at 0 |
+| `joints` | list of joints (below) | `[]`: rigid | in series, parent side first |
+| `compliance.stiffness` **req** **E** | 6-vector, x y z rx ry rz | — | a spring at the mate, in the parent port frame, on the axes no joint frees |
+| `compliance.damping` **E** | 6-vector | zeros | its damper, same axes |
+| `collide` | bool | `false` | whether the parent and child nodes collide with each other |
+| `features` | name → feature (§3.3) | `{}` | the edge type's own features |
+| `description` | text | — | documentation |
+
+1. **An edge type is the permission**: a graph edge is valid only against its type (§10.1).
+2. Two edge types **may** match the same pair of ports; a graph edge names which one it uses.
+3. Expressions read own features, `parent.<f>`, `child.<f>` and parameters (§3.2).
+
+**Pose.** With joints `J₁ … Jₙ` at positions `q`, the child's node frame in the parent's node frame is
+
+```
+T = P_parent · J₁(q₁) · … · Jₙ(qₙ) · M · P_child⁻¹
+```
+
+where `P_parent` and `P_child` are the ports and `M` the mate. Joints sit at the parent port, in series, parent side
+first; joint *k*'s axis is expressed in the frame after joints 1 … k−1.
+
+#### Joints **E**
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `type` **req** | `revolute`, `continuous`, `prismatic`, `spherical`, `universal` | — | kind of motion |
+| `driver` **req** | `parent`, `child`, `parent.<drive>`, `child.<drive>`, `none` | — | whose drive turns it; a bare `parent`/`child` means its `main` drive |
+| `axis` | unit 3-vector, parent port frame | the drive's | revolute, continuous and prismatic |
+| `axes` | two unit 3-vectors, parent port frame | — | universal only, where it is required |
+| `limit` | `[lo, hi]` rad or m; spherical: the cone half-angle | the drive's | a continuous joint has none and ignores its drive's |
+| `dynamics.damping` | ≥ 0 | the drive's, else `0` | viscous damping |
+| `dynamics.stiffness` | ≥ 0 | the drive's, else `0` | spring toward `spring_ref` |
+| `dynamics.spring_ref` | number | the drive's, else `0` | the stiffness's rest position |
+| `dynamics.friction` | ≥ 0 | the drive's, else `0` | dry friction |
+| `dynamics.armature` | ≥ 0 | the drive's, else `0` | rotor inertia |
+| `initial` | a number; spherical: an axis-angle 3-vector; universal: two numbers | — | start position; a graph edge **may** override it (§10) |
+
+1. A driven joint takes `axis`, `limit` and `dynamics` from its driver's drive, field by field, wherever it states
+   none.
+2. A drive's `axis` is in its own node's frame and is mapped into the joint's frame at zero position: for a `child`
+   driver by the rotation of `M · P_child⁻¹`, for a `parent` driver by the inverse rotation of `P_parent`.
+3. A revolute, continuous or prismatic joint **must** have an `axis`, and a revolute joint a `limit`: its own or its
+   drive's. A `none` joint has no drive, so it states its own; it is unactuated. A drive has no `axes`, so a
+   universal joint always states its own. A spherical joint needs none.
+4. A prismatic joint with no `limit` (its own or its drive's) slides without limit.
+5. The drive's actuation turns the joint.
+
+| Kind | Written as |
+|---|---|
+| rigid | no joints |
+| child-driven | one joint, `driver: "child"` |
+| parent-driven | one joint, `driver: "parent"` |
+| double | two joints (e.g. one parent-driven, one child-driven) |
+| passive | `driver: "none"` with its own axis and limit |
+
+---
+
+## 8. Hyperedge types
+
+A hyperedge spans several nodes or edges, each bound to a **role**:
+
+```json
+"members": {"a": {"edge": "proximal_middle"}, "tip": {"node": "Distal"}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `kind` **req** | `coupling`, `fixed_tendon`, `spatial_tendon`, `slider_crank` | — | below |
+| `members` **req** | role → `{"node": pattern}` or `{"edge": pattern}` | — | `node` patterns select node types; `edge` patterns select edge type names |
+| `features` | name → feature (§3.3) | `{}` | the hyperedge type's own features |
+| `description` | text | — | documentation |
+
+1. Fields are **E** and read `<role>.<f>` (§3.2).
+2. Sites are named `role.site`; joints `{"member": role, "index": k}`, `index` default `0`.
+
+| `kind` | Fields (**bold** required) | Means |
+|---|---|---|
+| `coupling` | **`joints`** (two), **`ratio`**, `offset` (default `0`) | `q_b = ratio·q_a + offset`, `a` the first joint and `b` the second, held exactly. A gear train or mimic joint |
+| `fixed_tendon` | **`joints`**, each with **`coef`**; `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a length `L = Σ coefₖ·qₖ` with a spring about `rest_length`, limits on `L`, and optionally an actuator on `L` |
+| `spatial_tendon` | **`route`** (two or more steps); `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a cord through `{"site": …}` points in order, wrapping around `{"wrap": …}` sites (§6.2); `L` its length |
+| `slider_crank` | **`crank`**, **`slider`** (sites), **`rod_length`**, **`drive`** | a rod of fixed length from the crank site to the slider site; the drive acts along the slider site's z |
+
+1. A hyperedge's `drive` is a drive (§6.4) acting on `L` (tendons) or the slider.
+2. A coupling has no drive: the joints it couples keep their own.
+
+---
+
+## 9. Collision and constraints
+
+### 9.1 Collision
+
+```json
+"collision": {"groups": {"palm": {"collides_with": ["world"]}, "finger": {"collides_with": ["world", "finger"]}},
+              "exclude": [["Palm", "@phalanx"]]}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `groups` | name → `{"collides_with": [group, …]}` | `{}` | collision groups; the list holds this space's groups, `default` or `world` |
+| `exclude` | list of `[pattern, pattern]` | `[]` | pairs of node-type patterns whose nodes never collide |
+
+1. Every collision shape is in one group: the one it names, else `default`, which collides with everything.
+2. Two shapes collide when either's group lists the other's (collision is symmetric); `world` means everything
+   outside this graph.
+3. The two nodes of an edge never collide unless its type says `collide: true`.
+4. A converter **may** report a rule its simulator cannot express exactly.
+
+### 9.2 Constraints
+
+```json
+"constraints": [{"expr": "scale > 0.6", "description": "…"}, {"node_type": "Knee", "expr": "length >= 2 * radius"}]
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `expr` **req** | boolean expression | — | must hold |
+| `node_type` | node type name | — | checked on every node of that type; absent, once per graph |
+| `description` | text | — | documentation |
+
+A graph that breaks a constraint is invalid.
+
+---
+
+## 10. Graph
+
+```json
+"graph": {"space": {"name": "…", "hash": "sha256:…", "path": "…"}, "parameters": {…}, "shared": {…},
+          "nodes": {…}, "edges": {…}, "hyperedges": {…}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `space.name` **req** | string | — | identifies the space, with `hash` |
+| `space.hash` **req** | `sha256:…` (§12) | — | the space's hash |
+| `space.path` | relative path | — | optionally locates it |
+| `torso` | node id | — | the node the robot is built out from; its type **must** have `torso: true` |
+| `parameters` | name → value | each `default` | free parameter values |
+| `shared` | `{type: {feature: value}}` | each `default` | values of `shared` features of node, edge or hyperedge types |
+| `nodes` | id → node | `{}` | below |
+| `edges` | id → edge | `{}` | below |
+| `hyperedges` | id → hyperedge | `{}` | below |
+
+If the file also has a `space`, that is the one, and its name and hash **must** match.
+
+**Node:**
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `type` **req** | node type name | — | the kind of part |
+| `features` | name → value | each `default` | free feature values |
+
+**Edge:**
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `type` **req** | edge type name | — | the permission it uses |
+| `parent`, `child` **req** | node ids | — | the two nodes joined |
+| `parent_port`, `child_port` | port ids | `out` / `in` | where on them |
+| `features` | name → value | each `default` | free feature values |
+| `initial` | one entry per joint; `null` keeps the type's | the type's | start positions |
+
+**Hyperedge:**
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `type` **req** | hyperedge type name | — | what it is one of |
+| `members` **req** | role → node or edge id | — | who plays each role; every role of the type |
+| `features` | name → value | each `default` | free feature values |
+
+A feature value is resolved, in order, from the element in the graph (or `graph.shared` for a shared feature), then
+the declaration's `default`; a fixed feature always has its `value`.
+
+### 10.1 Validity
+
+A graph is valid when all of these hold; a reader **must** report every failure, not only the first. It
+**may** stop early at a file that breaks the schema or a space that is invalid, since the rest can't be judged:
+
+1. its space is found and its hash matches;
+2. every type it names exists;
+3. every value is in its domain, no fixed feature is set, `nodes.*.features` sets no shared feature, and every
+   constraint holds;
+4. every edge: its nodes exist, its ports exist on them, and its type's `parent`, `child`, both port patterns and
+   `where` match, and `initial`, if given, has one entry per joint;
+5. no port carries more than one edge;
+6. every hyperedge: its members exist and match their roles, and every site, joint index and drive it names exists;
+7. every expression evaluates to the kind of value its field needs;
+8. every drive a joint names exists on its driver;
+9. its `torso`, if given, names a node whose type has `torso: true`.
+
+A space is valid when its own expressions type-check (§3.2), every pattern matches something, every referenced
+material, asset, group and drive exists, and its imports resolve.
+
+Branches, cycles and disconnected graphs are valid. A converter **may** refuse what its simulator cannot build (§11).
+
+---
+
+## 11. Converters
+
+A converter writes one graph as one simulator file (`vsim`, `mjcf`, `urdf`, …) plus, when needed, a sidecar.
+
+### 11.1 Names
+
+| Graph element | Name in the output |
+|---|---|
+| node `n` | link/body `n` |
+| joint `k` of edge `e` | `e/k` |
+| anchor joint `k` of node `n` | `n.anchor/k` |
+| site `s` of node `n`, and its sensor | `n.s` (MJCF: an imu's sensors are `n.s.acc` and `n.s.gyro`, a frame's `n.s.pos` and `n.s.quat`) |
+| hyperedge `h` | `h` |
+| actuator of a joint or hyperedge | the joint's or hyperedge's name |
+| fixed joint of a rigid edge, where a converter keeps its child as its own body | `e` |
+| link between joints in series (a stage), after joint `j` | `j.stage` |
+| what pins an anchored base `n` to the world | VSim: the link `n.anchor`, when the anchor has joints. URDF: the link `world`, with a fixed joint `n.anchor` when it has none |
+
+Action and observation order are not part of CDRF; consumers map names to indices.
+
+### 11.2 Trees and cycles
+
+1. A simulator that needs a tree picks a **base**: the graph's `torso`, else the first anchored node in `nodes`
+   order, else the first node.
+2. It lays a spanning tree out from the base by breadth-first search, taking edges in `edges` order and in either
+   direction (an edge entered from its child is inverted). Physics does not depend on the choice.
+3. An edge left over closes a cycle. A converter closes it natively if its simulator can (e.g. an MJCF equality
+   constraint), else refuses, naming the edge.
+4. A disconnected graph becomes several bodies, or is refused.
+5. The VSim, MJCF and URDF converters today refuse: a cycle; a disconnected graph; an anchored node other than the
+   base; a jointed edge entered from its child; a spherical or universal joint.
+
+### 11.3 Anchors
+
+Anchor joints become joints between the world and the base (or between the world and each other anchored node, where
+the simulator allows several). A floating base becomes a free body.
+
+### 11.4 What the target cannot hold
+
+In order of preference, a converter:
+
+1. writes it natively;
+2. writes it to the **sidecar** `<output>.json`, if the converter has a runtime helper that applies it through the
+   simulator's API;
+3. emulates it (e.g. a capsule as a cylinder and two spheres) and reports the emulation;
+4. drops it and reports it.
+
+Every converter today drops and reports: hyperedges; compliance, on rigid edges too; a non-zero `initial` (the file
+starts every joint at 0); adhesion and site-transmission drives; and collisions §9.1 asks for that the output can't
+make, because the two nodes share a link or their links never collide. Nodes that can't move relative to each other
+count only across an edge with `collide: true`. On each collision shape it writes, it reports as a default every
+contact number left unstated (one of `static` and `dynamic` stands in for the other).
+
+In strict mode (`strict=True`, `--strict`) it refuses instead of 3 or 4. No converter uses 2 yet:
+`cdrf.convert.vsim.apply` is the hook for VSim's API-only friction, tendons and deformables, and `applied` is empty.
+
+The sidecar is JSON:
+
+| Field | Meaning |
+|---|---|
+| `cdrf` | the format version |
+| `target` | the converter's target |
+| `space` | name + hash |
+| `applied` | what the runtime helper sets up |
+| `user_features` | every user feature, by element id |
+| `report` | every emulation, drop and default used: a list of `{element, what, action}`, `action` `emulated`, `dropped` or `default` |
+
+### 11.5 VSim
+
+1. The VSim converter writes a tree of links whose frames are parallel to the base node's.
+2. A node joins its tree parent's link across a rigid edge, unless it has a body and a sensor site (a contact
+   reading is per link); it then hangs on a fixed joint.
+3. A link's mass is a density when all its collision shapes share one and no body in it has an `inertial`, else its
+   resolved inertial.
+4. Stages and bodiless links take `vsim:stage_mass` (kg) and `vsim:stage_inertia` (kg·m², isotropic) from the edge
+   they hang on (for the base and its anchor's stages, the base node), else a reported default.
+5. It writes `touch` sensors and `torque` drives. A joint's `effort` and `velocity` go on its `<limit>`, so only when
+   it has a limit; unstated ones are 3.4e38, reported as a default. On a joint with no limit, stated ones are
+   dropped and reported. VSim never collides a joint's two links.
+6. Other sensors and controls, sensor noise, `time_constant`, `spring_ref`, friction, restitution, contact, colours,
+   textures, ellipsoids, collision groups, exclusions between non-adjacent links and
+   deformables are dropped and reported. A mesh collides as its convex hull (reported when `convex` asks for more),
+   and is referenced by absolute path, not copied.
+7. VSim has no true cylinder: it builds one as a capsule of the same radius and length (caps included in its mass
+   and contacts), reported as an emulation.
+
+### 11.6 MJCF
+
+1. The MJCF converter writes the robot alone (no floor, light or `<option>`), with the VSim converter's links as
+   bodies and their frames parallel to the base node's.
+2. Joints in series get stage bodies, as in VSim (`mujoco:stage_mass`, `mujoco:stage_inertia`). The two
+   links they join get a contact exclusion, unless the edge says `collide: true`.
+3. A floating base has a `<freejoint/>`; an anchored one hangs on the world through its anchor's joints.
+4. Every body's inertial is the resolved one written out (`inertiafromgeom="false"`).
+5. Shapes keep their kind (a cylinder is a cylinder); MuJoCo collides a mesh's convex hull.
+6. When any friction is stated, all three of MuJoCo's coefficients are written: sliding (`dynamic`, or `static` when
+   there is no `dynamic`), `torsional` and `rolling`, MuJoCo's default for each unstated one. A `static` that
+   differs from `dynamic` is reported. `condim`, which decides whether MuJoCo uses `torsional` and `rolling`, is the
+   task's setting and isn't written. Soft contact is `solref` (stiffness and damping), which needs both: one alone is dropped
+   and reported.
+7. `torque` drives are `<motor>`s with `gear` and `ctrlrange`, `effort` the joint's `actuatorfrcrange`; joint
+   `dynamics` map to `stiffness springref damping frictionloss armature`.
+8. Sensors `touch` (a site sphere holding the node's link, or `mujoco:touch_radius`), `force`, `torque`, `imu`
+   (`.acc`, `.gyro`), `magnetometer`, `velocimeter` and `frame` (`.pos`, `.quat`) are written.
+9. Collision exclusions are written as `<exclude>`, except between a body and its parent where MuJoCo already skips
+   them. It doesn't skip a base welded to the world and that base's jointed children.
+10. `velocity` limits, `time_constant`, other controls, sensor noise, restitution, textures, collision groups,
+    other sensors and deformables are dropped and reported.
+
+### 11.7 URDF
+
+1. The URDF converter writes the same links, with stage links between joints in series (`urdf:stage_mass`,
+   `urdf:stage_inertia`).
+2. A floating base is the root link (the loader's fixed/floating flag decides); an anchored one hangs on a `world`
+   link.
+3. URDF has no capsule: it is a cylinder and two spheres (emulated).
+4. `effort` and `velocity` go on the joint's `<limit>`; on a limited joint, unstated ones are 3.4e38, reported as a
+   default. A prismatic joint with no limit gets ±3.4e38.
+5. Beyond plain URDF it writes ROS `<transmission>`s (a motor's gear as `mechanicalReduction`), `<gazebo>` tags
+   (joint `springStiffness` and `springReference`, `selfCollide`, a contact sensor per `touch` site, and per link
+   `mu1`/`mu2` (`static`, else `dynamic`) and `kp`/`kd` (whichever are stated), from its first shape that states
+   friction or contact; if its shapes differ, that is reported as emulated) and a `<mujoco><compiler>` that keeps
+   visuals, fixed links and mesh paths.
+6. Joint stiffness is reported as emulated, since only Gazebo reads it. Armature, action ranges, `time_constant`,
+   other controls, sensors other than `touch`, sensor noise, restitution, textures, ellipsoids, collision groups,
+   exclusions between non-adjacent links, torsional and rolling friction, a `dynamic` that differs from `static`, a
+   collision mesh's `convex` (the loader decides) and deformables are dropped and reported.
+7. Loaders are taken to skip collisions between a joint's two links, as MuJoCo and VSim do.
+
+MJCF and URDF reference meshes by their path relative to the document's base; saving copies them beside the file,
+an ASCII STL written as binary (the only STL MuJoCo reads).
+
+---
+
+## 12. Space hash
+
+`sha256:` + the lower-case hex SHA-256 of the space's **canonical form**, serialised by RFC 8785 (JSON
+Canonicalization Scheme). The canonical form is the `space` object with:
+
+- every `description` removed, every import's `path` (it locates a space; the hash identifies it), and every
+  `torso: false`;
+- every other default in §13 written out explicitly (`dynamics` only on drives and on joints with driver `none`: a driven
+  joint's missing fields come from its drive, so filling them would change what it means);
+- every frame's rotation written as `rpy` if it was given as `rpy`, else `quat` (no conversion).
+
+Only §13's defaults are written out. A default given elsewhere says what leaving the field out means, but writing it
+out gives another hash: `shared: false`, `scale: [1, 1, 1]` or an empty `features` each change it.
+
+Assets enter through their hashes in `assets`, imports through theirs. `meta` is outside the space and never
+hashed. Two spaces with the same canonical form are the same space.
+
+---
+
+## 13. Defaults
+
+| Field | Default |
+|---|---|
+| edge type `parent_port` / `child_port`; graph edge ports | `out` / `in` |
+| `mate`, any frame (port, site, shape, anchor) | identity |
+| `joints` | `[]` (rigid) |
+| `collide` | `false` |
+| node type `torso` | `false` (removed, not written out) |
+| `scaling` | `none` |
+| mesh `convex` | `hull` |
+| drive `gear` | `1` |
+| drive `time_constant` | `0` |
+| drive `transmission` | `joint` |
+| `dynamics` fields | `0` |
+| sensor `noise` | `0` |
+| coupling `offset` | `0` |
+| hyperedge joint `index` | `0` |
+| collision shape `group` | `default` |
+| drive named by `parent` / `child` / `self` | `main` |
+
+---
+
+## 14. The chain profile
+
+A **profile** is a set of extra rules a space may follow so that a particular kind of tool can use it. The chain
+profile is for design search over limbs: every robot is a torso with one unbranched chain of parts per slot. A tool
+that searches chains (such as codesigner's File library) refuses a space outside it, naming every reason; the space is
+still valid CDRF and still converts.
+
+| Rule | |
+|---|---|
+| Torso | at least one node type has `torso: true`; the one in use is the space's own (not imported) and has ports `s0 … sN`, its **slots**. Its free features may only be `anchor`; a tool may replace its anchor with its own mount |
+| Modules | every node type some edge type takes as a child. Each has a port `in`; its other ports, in declared order, are its **out ports**. It has no `anchor` feature |
+| Kinds | a **cap** has no out port and is entered on no driven joint; an **effector** is entered on joints its own drives turn (`driver` `child`); a **connector** is entered rigidly and has an out port. Every edge type entering one type drives the same number of joints |
+| Edges | enter the child at `in`; no `where`; no free edge features; every joint's driver is the child (no `parent`, no `none`) |
+| Chains | a body hangs at most one child on each module (no branching). A child's **orientation** `k` means it hangs on its parent's k-th out port; at a slot it is 0. Where several edge types join the same two types at the same port, the first declared is used |
+| Slots | every slot takes the same modules |
+| Values | a free feature of a module is a `real` with `min` and `max`, one search value per node (`shared`: per type). Free space parameters are only `codesigner:` ones |
+
+Graph node ids are `torso` and `s<slot>d<depth>` (0-based), and the graph names `torso` as its torso. Optional
+space parameters, read by codesigner:
+
+| Parameter | Value | Default | Meaning |
+|---|---|---|---|
+| `codesigner:max_depth` | integer | `4` | parts per chain, cap included |
+| `codesigner:default_limb` | group | the first effector a slot takes, then the first cap on it | the starting limb, proximal first |
+| `codesigner:mount_<x>` | real | codesigner's | how a task's mount joints are built as the torso's anchor. `<x>`: `slide_gear`, `hinge_gear`, `effort`, `slide_velocity`, `hinge_velocity`, `stage_mass`, `stage_inertia`; `damping`, `stiffness`, `friction`, `armature` (any given writes all four on every mount joint) |
+
+A joint's start position is its `initial` (§7.2).

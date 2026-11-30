@@ -1,0 +1,151 @@
+{
+  "cdrf": "1.0",
+  "meta": {
+    "description": "A four-bar linkage; the coupler has two edges into it, closing a cycle."
+  },
+  "space": {
+    "name": "fixtures/fourbar",
+    "parameters": {
+      "bar": {
+        "type": "real",
+        "default": 0.1,
+        "min": 0.05,
+        "max": 0.5,
+        "unit": "m"
+      }
+    },
+    "node_types": {
+      "Ground": {
+        "ports": {
+          "a": {},
+          "b": {
+            "xyz": ["${bar}", 0, 0]
+          }
+        }
+      },
+      "Link": {
+        "ports": {
+          "in": {},
+          "out": {
+            "xyz": [0, 0, "${bar}"]
+          }
+        },
+        "body": {
+          "collision": [
+            {
+              "frame": {
+                "xyz": [0, 0, "${bar / 2}"]
+              },
+              "box": {
+                "size": [0.01, 0.01, "${bar}"]
+              },
+              "density": 1000
+            }
+          ]
+        },
+        "drives": {
+          "main": {
+            "control": "torque"
+          }
+        }
+      }
+    },
+    "edge_types": {
+      "ground_a": {
+        "parent": "Ground",
+        "child": "Link",
+        "parent_port": "a",
+        "joints": [
+          {
+            "type": "continuous",
+            "driver": "child",
+            "axis": [0, 1, 0]
+          }
+        ]
+      },
+      "ground_b": {
+        "parent": "Ground",
+        "child": "Link",
+        "parent_port": "b",
+        "joints": [
+          {
+            "type": "continuous",
+            "driver": "none",
+            "axis": [0, 1, 0]
+          }
+        ]
+      },
+      "link_in": {
+        "parent": "Link",
+        "child": "Link",
+        "mate": {
+          "rpy": [0, "${pi / 2}", 0]
+        },
+        "joints": [
+          {
+            "type": "continuous",
+            "driver": "none",
+            "axis": [0, 1, 0]
+          }
+        ]
+      },
+      "link_out": {
+        "parent": "Link",
+        "child": "Link",
+        "child_port": "out",
+        "joints": [
+          {
+            "type": "continuous",
+            "driver": "none",
+            "axis": [0, 1, 0]
+          }
+        ]
+      }
+    }
+  },
+  "graph": {
+    "space": {
+      "name": "fixtures/fourbar",
+      "hash": "sha256:537be038f46a3493331336c2aa282e846c8c4904c8b987b2d4982fe96e0e139f"
+    },
+    "nodes": {
+      "g": {
+        "type": "Ground"
+      },
+      "crank": {
+        "type": "Link"
+      },
+      "coupler": {
+        "type": "Link"
+      },
+      "rocker": {
+        "type": "Link"
+      }
+    },
+    "edges": {
+      "e0": {
+        "type": "ground_a",
+        "parent": "g",
+        "child": "crank",
+        "parent_port": "a"
+      },
+      "e1": {
+        "type": "link_in",
+        "parent": "crank",
+        "child": "coupler"
+      },
+      "e2": {
+        "type": "ground_b",
+        "parent": "g",
+        "child": "rocker",
+        "parent_port": "b"
+      },
+      "e3": {
+        "type": "link_out",
+        "parent": "rocker",
+        "child": "coupler",
+        "child_port": "out"
+      }
+    }
+  }
+}

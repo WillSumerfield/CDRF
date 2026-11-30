@@ -1,0 +1,204 @@
+{
+  "cdrf": "1.0",
+  "meta": {
+    "description": "Tendon, slider-crank and deformables (format-only in 1.0)."
+  },
+  "space": {
+    "name": "fixtures/linkage",
+    "materials": {
+      "gel": {
+        "density": 1000,
+        "elastic": {
+          "youngs_modulus": 50000.0,
+          "poisson_ratio": 0.45
+        }
+      }
+    },
+    "node_types": {
+      "Arm": {
+        "ports": {
+          "in": {},
+          "out": {
+            "xyz": [0.1, 0, 0]
+          }
+        },
+        "sites": {
+          "pin": {
+            "xyz": [0.05, 0, 0]
+          }
+        },
+        "body": {
+          "collision": [
+            {
+              "frame": {
+                "xyz": [0.05, 0, 0]
+              },
+              "box": {
+                "size": [0.1, 0.01, 0.01]
+              },
+              "density": 800
+            }
+          ]
+        },
+        "drives": {
+          "main": {
+            "control": "velocity",
+            "gains": {
+              "kd": 2
+            }
+          }
+        }
+      },
+      "Blob": {
+        "ports": {
+          "in": {}
+        },
+        "body": {
+          "deformable": {
+            "kind": "volume",
+            "material": "gel",
+            "mesh": "meshes/blob.msh"
+          }
+        }
+      },
+      "Sheet": {
+        "ports": {
+          "in": {}
+        },
+        "body": {
+          "deformable": {
+            "kind": "shell",
+            "material": "gel",
+            "mesh": "meshes/sheet.stl",
+            "thickness": 0.001
+          }
+        }
+      }
+    },
+    "edge_types": {
+      "arm_arm": {
+        "parent": "Arm",
+        "child": "Arm",
+        "joints": [
+          {
+            "type": "revolute",
+            "driver": "child",
+            "axis": [0, 0, 1],
+            "limit": [-2, 2]
+          }
+        ]
+      },
+      "arm_soft": {
+        "parent": "Arm",
+        "child": ["Blob", "Sheet"]
+      }
+    },
+    "hyperedge_types": {
+      "cable": {
+        "kind": "fixed_tendon",
+        "members": {
+          "a": {
+            "edge": "arm_arm"
+          },
+          "b": {
+            "edge": "arm_arm"
+          }
+        },
+        "joints": [
+          {
+            "member": "a",
+            "coef": 1
+          },
+          {
+            "member": "b",
+            "coef": -0.5
+          }
+        ],
+        "rest_length": 0,
+        "stiffness": 10,
+        "drive": {
+          "control": "torque",
+          "effort": 3
+        }
+      },
+      "piston": {
+        "kind": "slider_crank",
+        "members": {
+          "crank": {
+            "node": "Arm"
+          },
+          "slider": {
+            "node": "Arm"
+          }
+        },
+        "crank": "crank.pin",
+        "slider": "slider.pin",
+        "rod_length": 0.08,
+        "drive": {
+          "control": "pneumatic",
+          "pneumatic": {
+            "area": 0.0001,
+            "bias": [0, 0, 0]
+          }
+        }
+      }
+    },
+    "assets": {
+      "meshes/blob.msh": "sha256:328631303d630f89f6ff5c348f4de79d24c250e2f9be61938b2e4d3e12c696d9",
+      "meshes/sheet.stl": "sha256:ce10e0a33de9cea6e246d0e0343fe590fececb7d406b2eae8f64218a5405ee10"
+    }
+  },
+  "graph": {
+    "space": {
+      "name": "fixtures/linkage",
+      "hash": "sha256:4f9c3114a24aa54c3e4b2cdf602406a609f616f8cc85062001dc63a0185d2332"
+    },
+    "nodes": {
+      "a0": {
+        "type": "Arm"
+      },
+      "a1": {
+        "type": "Arm"
+      },
+      "a2": {
+        "type": "Arm"
+      },
+      "blob": {
+        "type": "Blob"
+      }
+    },
+    "edges": {
+      "e0": {
+        "type": "arm_arm",
+        "parent": "a0",
+        "child": "a1"
+      },
+      "e1": {
+        "type": "arm_arm",
+        "parent": "a1",
+        "child": "a2"
+      },
+      "e2": {
+        "type": "arm_soft",
+        "parent": "a2",
+        "child": "blob"
+      }
+    },
+    "hyperedges": {
+      "t": {
+        "type": "cable",
+        "members": {
+          "a": "e0",
+          "b": "e1"
+        }
+      },
+      "s": {
+        "type": "piston",
+        "members": {
+          "crank": "a0",
+          "slider": "a2"
+        }
+      }
+    }
+  }
+}

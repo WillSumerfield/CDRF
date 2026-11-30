@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cdrf"
+version = "0.1.0"
+description = "CDRF, the Co-Design Robot Format: a simulator-neutral file format for robot design spaces."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = ["jsonschema>=4.18", "rfc8785>=0.1.4", "trimesh>=4", "scipy>=1.10", "numpy>=1.24"]
+
+[project.scripts]
+cdrf = "cdrf.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "mujoco>=3.2"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+cdrf = ["schema/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
