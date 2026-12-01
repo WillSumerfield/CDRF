@@ -66,6 +66,11 @@ def _wxyz(R) -> str:
     return v((w, x, y, z))
 
 
+def _range(lo: float, hi: float) -> str:
+    """A range MuJoCo keeps: it ignores one whose ends are equal, so that one is made 1e-9 wide, downwards."""
+    return v((lo - 1e-9 * max(1.0, abs(lo)) if lo == hi else lo, hi))
+
+
 def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     """Convert a resolved graph (or a document, resolved first) to MJCF.
 
@@ -114,7 +119,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
             tag, attrs = "velocity", f'kv="{f(gains["kp"])}"'
         else:
             tag, attrs = "motor", f'gear="{f(d.gear)}"'
-        rng = "" if d.action_range is None else f' ctrlrange="{v(d.action_range)}"'
+        rng = "" if d.action_range is None else f' ctrlrange="{_range(*d.action_range)}"'
         actuator_xml.append(f'    <{tag} name="{j.name}" joint="{j.name}" {attrs}{rng}/>')
         drivers[j.name], gears[j.name] = j.driver, 1.0 if servo else d.gear
 
@@ -126,7 +131,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
         attrs = [f'name="{j.name}"', f'type="{"slide" if j.type == "prismatic" else "hinge"}"',
                  f'pos="{v(pos)}"', f'axis="{v(axis)}"']
         if j.limit is not None and j.type != "continuous":
-            attrs.append(f'range="{v(j.limit)}"')
+            attrs.append(f'range="{_range(*j.limit)}"')
         dyn = j.dynamics
         for k, a in (("stiffness", "stiffness"), ("spring_ref", "springref"), ("damping", "damping"),
                      ("friction", "frictionloss"), ("armature", "armature")):
@@ -135,7 +140,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
         if j.driver is not None:
             d = r.nodes[j.driver[0]].drives[j.driver[1]]
             if d.effort is not None:
-                attrs.append(f'actuatorfrcrange="{v((-d.effort, d.effort))}"')
+                attrs.append(f'actuatorfrcrange="{_range(-d.effort, d.effort)}"')
             if d.velocity is not None:
                 out.note(where, "a velocity limit; MuJoCo has none", "dropped")
         joints[j.name] = body

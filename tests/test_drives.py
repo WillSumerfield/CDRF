@@ -107,6 +107,24 @@ def test_a_followers_position_drive_moves_its_leader():
     assert q == pytest.approx({"e0/0": 0.6, "e1/0": 0.3}, abs=2e-3)
 
 
+@pytest.mark.parametrize("drive", [POSITION, VELOCITY, {"control": "torque"}], ids=lambda d: d["control"])
+def test_zero_effort_gives_no_force(drive):
+    assert _force(_doc(effort=0, **drive), 1) == pytest.approx(0, abs=1e-8)
+
+
+@pytest.mark.parametrize("at", [0.2, 0.0, -0.2])
+def test_an_action_range_of_one_value_fixes_the_action(at):
+    for u in (-9, 9):
+        assert _force(_doc(control="torque", action_range=[at, at]), u) == pytest.approx(at, abs=1e-8)
+
+
+def test_equal_joint_limits_lock_the_joint():
+    doc = _doc({"limit": [0.2, 0.2]}, control="torque")
+    for u in (-0.1, 0.1):
+        q, _ = step(mjcf, doc, start={"e0/0": 0.2}, ctrl={"e0/0": u}, seconds=2)
+        assert q["e0/0"] == pytest.approx(0.2, abs=0.01)
+
+
 # --- files and reports ---------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("drive", [POSITION, VELOCITY], ids=lambda d: d["control"])
