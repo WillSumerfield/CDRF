@@ -781,7 +781,10 @@ class Resolver:
             h.route.append(("site" if step.site else "wrap", *(got or (None, None))))
         h.crank = None if ht.crank is None else site(ht.crank, ("crank",))
         h.slider = None if ht.slider is None else site(ht.slider, ("slider",))
-        h.ratio = ev.num(ht.ratio, ("ratio",))
+        if ht.kind == "coupling":
+            h.ratio = ev.num(ht.ratio, ("ratio",), 1.0)
+            if h.ratio == 0:
+                ev.fail(("ratio",), "must not be 0", "math")
         h.offset = ev.num(ht.offset, ("offset",), 0.0)
         for k in ("rod_length", "rest_length", "stiffness", "damping"):
             setattr(h, k, ev.num(getattr(ht, k), (k,), nonneg=True))
@@ -791,6 +794,43 @@ class Resolver:
 
 
 # --- graphs --------------------------------------------------------------------------------------------------
+
+def _check_couplings(hyper: dict[str, RHyperedge], rep: Report) -> None:
+    """Report couplings that can't hold together (SPEC §10.1): a joint coupled to itself, one that follows two
+    joints, and loops."""
+    leaders: dict[tuple, list] = {}  # follower → [(coupling id, leader)], joints as (edge id, index)
+    for hid, h in hyper.items():
+        if h.kind != "coupling" or len(h.joints) != 2 or any(e is None for e, _, _ in h.joints):
+            continue
+        a, b = ((e, k) for e, k, _ in h.joints)
+        where, name = pointer("graph", "hyperedges", hid), f"{b[0]}/{b[1]}"
+        if a == b:
+            rep.add(where, f"coupling {hid!r} couples joint {name} to itself")
+            continue
+        if b in leaders:
+            rep.add(where, f"couplings {leaders[b][0][0]!r} and {hid!r} both lead joint {name}")
+        leaders.setdefault(b, []).append((hid, a))
+
+    def above(j) -> set:
+        """Every joint that leads `j`, directly or through others."""
+        seen, todo = set(), [j]
+        while todo:
+            for _, a in leaders.get(todo.pop(), ()):
+                if a not in seen:
+                    seen.add(a)
+                    todo.append(a)
+        return seen
+
+    up = {j: above(j) for j in leaders}
+    loops: dict[frozenset, list] = {}  # the joints that lead each other → the couplings between them
+    for b, lead in leaders.items():
+        loop = frozenset(j for j in up[b] if b in up.get(j, ()))
+        for hid, a in lead:
+            if a in loop:
+                loops.setdefault(loop, []).append(hid)
+    for ids in loops.values():
+        rep.add(pointer("graph", "hyperedges", ids[0]), f"couplings {', '.join(map(repr, ids))} form a loop")
+
 
 def _port_matches(pattern: Optional[str], port: str, default: str) -> bool:
     import re
@@ -966,6 +1006,7 @@ def _resolve(doc: Document, search: Iterable = (), check_space: bool = True) -> 
         feats = feature_values(ht.features, h.features, shared.get(h.type), rep, w + "/features")
         if ok:
             hyper[hid] = R.hyperedge(hid, h.type, h.members, feats, nodes, edges, f"hyperedge {hid!r}: ")
+    _check_couplings(hyper, rep)
 
     # constraints
     for ctx in reg.ctxs:

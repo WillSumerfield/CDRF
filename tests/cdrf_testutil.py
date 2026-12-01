@@ -60,3 +60,39 @@ def walker() -> dict:
 @pytest.fixture
 def gripper() -> dict:
     return json.loads((ROOT / "examples" / "gripper.cdrf").read_text())
+
+
+def coupled(couplings, joints=({}, {}), serial: bool = False, **drive):
+    """A welded base with joints side by side (a joint moves no other except through a coupling), no shapes touching.
+
+    - `couplings`: `(leader, follower, ratio, offset)` each, joints by index; hyperedge `h<i>`.
+    - `joints`: each joint's fields (`None` leaves one out), over a passive revolute one with limits ±3 and 0.01
+      armature and damping. Joint `i` is `e<i>/0`.
+    - `serial`: put the joints in series on one edge instead: joint `i` is `e0/<i>`.
+    - `drive`: the links' torque drive `main`'s fields, for joints with `driver: "child"`.
+    """
+    full = [{k: x for k, x in {"type": "revolute", "axis": [0, 1, 0], "driver": "none", "limit": [-3, 3],
+             "dynamics": {"armature": 0.01, "damping": 0.01}, **j}.items() if x is not None} for j in joints]
+    edges = [full] if serial else [[j] for j in full]
+    at = (lambda i: {"member": "r0", "index": i}) if serial else (lambda i: {"member": f"r{i}"})
+    members = {f"r{i}": {"edge": f"j{i}"} for i in range(len(edges))}
+    inertia = {"inertia": {"ixx": 1e-3, "iyy": 1e-3, "izz": 1e-3}}
+    space = {
+        "name": "t/coupled",
+        "node_types": {
+            "Base": {"features": {"anchor": {"type": "anchor", "value": "weld", "values": {"weld": {"joints": []}}}},
+                     "ports": {f"s{i}": {"xyz": [0, 0.1 * (i + 1), 0]} for i in range(len(edges))},
+                     "body": {"inertial": {"mass": 0.1, **inertia}}},
+            "Link": {"ports": {"in": {}}, "body": {"inertial": {"mass": 0.1, **inertia}},
+                     "drives": {"main": {"control": "torque", **drive}}}},
+        "edge_types": {f"j{i}": {"parent": "Base", "parent_port": f"s{i}", "child": "Link", "joints": js}
+                       for i, js in enumerate(edges)},
+        "hyperedge_types": {f"H{k}": {"kind": "coupling", "members": members, "joints": [at(a), at(b)],
+                                      "ratio": ratio, "offset": offset}
+                            for k, (a, b, ratio, offset) in enumerate(couplings)}}
+    roles = {f"r{i}": f"e{i}" for i in range(len(edges))}
+    return make(space, {
+        "nodes": {"base": {"type": "Base"}, **{f"l{i}": {"type": "Link"} for i in range(len(edges))}},
+        "edges": {f"e{i}": {"type": f"j{i}", "parent": "base", "parent_port": f"s{i}", "child": f"l{i}"}
+                  for i in range(len(edges))},
+        "hyperedges": {f"h{k}": {"type": f"H{k}", "members": roles} for k in range(len(couplings))}})

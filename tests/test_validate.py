@@ -1,11 +1,12 @@
 """The rules of SPEC §10.1 the schema can't check, one mutation of a valid file per rule."""
 import copy
+import re
 import shutil
 
 import pytest
 
 import cdrf
-from cdrf_testutil import FIXTURES, make, messages, walker, gripper  # noqa: F401 (fixtures)
+from cdrf_testutil import FIXTURES, coupled, make, messages, walker, gripper  # noqa: F401 (fixtures)
 
 
 def space_of(doc: dict) -> dict:
@@ -123,6 +124,53 @@ def test_hyperedge_joint_index_and_site_must_exist(gripper):
     gripper["space"]["hyperedge_types"]["flexor"]["route"][2]["site"] = "tip.nail"
     msg = messages(cdrf.validate(make(gripper["space"])))
     assert "no index 3" in msg and "no site 'nail'" in msg
+
+
+COUPLING_RULES = {
+    "two leaders": ([(0, 2, 1, 0), (1, 2, 0.5, 0)], ["couplings 'h0' and 'h1' both lead joint e2/0"]),
+    "the same coupling twice": ([(0, 1, 1, 0), (0, 1, 1, 0)], ["couplings 'h0' and 'h1' both lead joint e1/0"]),
+    "three leaders": ([(0, 3, 1, 0), (1, 3, 1, 0), (2, 3, 1, 0)],
+                      ["couplings 'h0' and 'h1' both lead joint e3/0",
+                       "couplings 'h0' and 'h2' both lead joint e3/0"]),
+    "a joint coupled to itself": ([(1, 1, 1, 0)], ["coupling 'h0' couples joint e1/0 to itself"]),
+    "a loop of two that agree": ([(0, 1, 2, 0), (1, 0, 0.5, 0)], ["couplings 'h0', 'h1' form a loop"]),
+    "a loop of three, and a joint it leads": ([(2, 3, 1, 0), (0, 1, 1, 0), (1, 2, 1, 0), (2, 0, 1, 0)],
+                                              ["couplings 'h1', 'h2', 'h3' form a loop"]),
+    "two loops": ([(0, 1, 1, 0), (1, 0, 1, 0), (2, 3, 1, 0), (3, 2, 1, 0)],
+                  ["couplings 'h0', 'h1' form a loop", "couplings 'h2', 'h3' form a loop"]),
+    "a loop through a second leader": ([(0, 1, 1, 0), (2, 1, 1, 0), (1, 2, 1, 0)],
+                                       ["couplings 'h0' and 'h1' both lead joint e1/0",
+                                        "couplings 'h1', 'h2' form a loop"]),
+    "ratio 0": ([(0, 1, 0, 0)], ["hyperedge 'h0': must not be 0"]),
+}
+
+
+@pytest.mark.parametrize("serial", [False, True], ids=["edges", "series"])
+@pytest.mark.parametrize("rule", list(COUPLING_RULES))
+def test_coupling_rule(rule, serial):
+    couplings, want = COUPLING_RULES[rule]
+    found = cdrf.validate(coupled(couplings, joints=[{}] * 4, serial=serial))
+    if serial:  # the same joints, all on one edge
+        want = [re.sub(r"e(\d)/0", r"e0/\1", w) for w in want]
+    assert len(found) == len(want)
+    for w in want:
+        assert w in messages(found)
+
+
+def test_couplings_may_chain_and_branch():
+    couplings = [(2, 3, -1, 0.1), (0, 1, 0.5, 0), (1, 2, 2, 0), (0, 4, 1, 0)]
+    assert cdrf.validate(coupled(couplings, joints=[{}] * 5)) == []
+
+
+def test_a_ratio_that_is_0_at_its_defaults_is_refused_only_in_a_graph(gripper):
+    curl = gripper["space"]["hyperedge_types"]["curl"]
+    curl["features"] = {"k": {"type": "real", "min": 0, "max": 1, "default": 0}}
+    curl["ratio"] = "${k}"
+    assert cdrf.validate(make(gripper["space"])) == []
+    g = graph_of(gripper)
+    g["hyperedges"]["c1"]["features"] = {"k": 0.5}
+    [problem] = cdrf.validate(make(gripper["space"], g))
+    assert "/hyperedge_types/curl/ratio" in problem and "'c0'" in problem
 
 
 def test_missing_drive(gripper):
