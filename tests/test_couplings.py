@@ -221,13 +221,16 @@ def test_the_follower_keeps_its_drive(conv):
 @pytest.mark.parametrize("control", ["torque", "position"])
 def test_urdf_drops_and_reports_the_followers_drive(control):
     joints = [{"driver": "child", "dynamics": {"armature": 0}}] * 2
-    doc = coupled([(0, 1, 0.7, 0)], joints=joints, control=control, action_range=[-1, 1])
+    doc = coupled([(0, 1, 0.7, 0)], joints=joints, control=control, action_range=[-1, 1],
+                  effort=3, velocity=4)
     b = urdf.convert(doc)
     assert _report(b, "joints/e1/0", "dropped") == [
         f"a {control} drive; ros2_control takes no commands on a mimic joint"]
     led = {"e0/0"} if control == "torque" else set()
     assert set(b.drivers) == set(b.gears) == led
     assert {j.get("name") for j in ET.fromstring(b.xml).findall("transmission/joint")} == led
+    limit = ET.fromstring(b.xml).find("joint[@name='e1/0']/limit")
+    assert (limit.get("effort"), limit.get("velocity")) == ("3.0", "4.0")  # the joint's limits stay
     with pytest.raises(cdrf.ValidationError, match="joints/e1/0: .*mimic"):
         urdf.convert(doc, strict=True)
 
