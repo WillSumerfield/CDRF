@@ -68,7 +68,7 @@ def test_a_cycle_is_refused_naming_its_edge():
 def test_strict_refuses_what_is_dropped():
     doc = cdrf.read(ROOT / "examples" / "gripper.cdrf")
     assert any(r["action"] == "dropped" for r in vsim.convert(doc).sidecar["report"])
-    with pytest.raises(cdrf.ValidationError, match="coupling"):
+    with pytest.raises(cdrf.ValidationError, match="tendon"):
         vsim.convert(doc, strict=True)
 
 

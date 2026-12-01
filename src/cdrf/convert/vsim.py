@@ -19,8 +19,8 @@ from typing import Optional, Union
 from .. import inertia as M
 from ..files import ValidationError, Problem
 from ..frames import I3, Tf, matmul, transpose, rpy_matrix
-from ._common import (Out as _Out, contact_defaults, f as _f, lost_collisions, mesh_path, stage, tree,
-                      v as _v)
+from ._common import (Out as _Out, contact_defaults, f as _f, followers, lost_collisions, mesh_path, mimic, stage,
+                      tree, v as _v)
 from ..model import Document, VERSION
 from ..resolve import Resolved, RJoint, RNode, resolve
 
@@ -81,6 +81,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
         r = resolve(r)
     out = _Out(strict)
     t = tree(r, "VSim", out)
+    led = followers(r, out)
     base = r.nodes[t.base]
     pose, link_of, frames, links, tree_link = t.pose, t.link_of, t.frames, t.links, t.tree_link
     link_order = list(links)
@@ -117,7 +118,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
                 link_xml.append(_massless(child, mass, inertia))
                 frames[child], links[child] = Tf(), []
             origin = anchor.frame if last else Tf()
-            joint_xml.append(_joint(j, at, child, origin.p, origin.R, j.axis, base, out))
+            joint_xml.append(_joint(j, at, child, origin.p, origin.R, j.axis, base, led, out))
             joints[j.name] = (at, child)
             motor(j)
             at = child
@@ -212,7 +213,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
                 frames[child], links[child] = Tf([row[:] for row in I3], origin), []
             axis = None if j.axis is None else tuple(sum(R[i][c] * j.axis[c] for c in range(3)) for i in range(3))
             joint_xml.append(_joint(j, at, child, rel if k == 0 else (0.0, 0.0, 0.0), I3, axis,
-                                    r.nodes[j.driver[0]] if j.driver else None, out))
+                                    r.nodes[j.driver[0]] if j.driver else None, led, out))
             joints[j.name] = (at, child)
             motor(j)
             at = child
@@ -341,8 +342,9 @@ def _fixed(name: str, parent: str, child: str, p) -> str:
     return "\n".join([*_head(name, "fixed", parent, child, p, I3), "    </joint>"])
 
 
-def _joint(j: RJoint, parent: str, child: str, p, R, axis, driver_node: Optional[RNode], out: _Out) -> str:
-    """One revolute or prismatic `<joint>`; `axis` in the parent link's axes."""
+def _joint(j: RJoint, parent: str, child: str, p, R, axis, driver_node: Optional[RNode], led: dict,
+           out: _Out) -> str:
+    """One revolute or prismatic `<joint>`; `axis` in the parent link's axes, `led` from `followers`."""
     where = f"joints/{j.name}"
     if j.type not in ("revolute", "continuous", "prismatic"):
         out.refuse(where, f"a {j.type} joint; VSim's converter does not write it yet")
@@ -367,6 +369,8 @@ def _joint(j: RJoint, parent: str, child: str, p, R, axis, driver_node: Optional
     if any(dyn.get(k) for k in ("damping", "stiffness", "friction", "armature")):
         lines.append(f'        <dynamics damping="{_f(dyn["damping"])}" stiffness="{_f(dyn["stiffness"])}" '
                      f'friction="{_f(dyn["friction"])}" armature="{_f(dyn["armature"])}"/>')
+    if j.name in led:
+        lines.append(f"        {mimic(led, j.name)}")
     lines.append("    </joint>")
     return "\n".join(lines)
 

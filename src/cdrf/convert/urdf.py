@@ -1,8 +1,8 @@
 """The URDF converter (SPEC §11.7): one graph as one URDF file, plus its sidecar.
 
 The links are the tree converters' (`_common`), each frame parallel to the base node's, with a stage link
-(`j.stage`) between joints in series. Plain URDF holds kinematics, inertials, limits, damping and dry friction; on
-top of it the file carries what other loaders read:
+(`j.stage`) between joints in series. Plain URDF holds kinematics, inertials, limits, damping, dry friction and
+couplings (`<mimic>`); on top of it the file carries what other loaders read:
 
 - ROS `<transmission>`: each motor's gear (`mechanicalReduction`).
 - `<gazebo>`: joint spring stiffness and rest position, contact friction and softness, self-collision (all pairs
@@ -25,8 +25,8 @@ from .. import inertia as M
 from ..frames import I3, Tf
 from ..model import Document, VERSION
 from ..resolve import Resolved, RJoint, RShape, resolve
-from ._common import (Out, axis_in_base, contact_defaults, f, lost_collisions, mesh_path, sidecar, stage, tree,
-                      v)
+from ._common import (Out, axis_in_base, contact_defaults, f, followers, lost_collisions, mesh_path, mimic,
+                      sidecar, stage, tree, v)
 from .mjcf import _copy_assets
 
 TARGET = "urdf"
@@ -80,6 +80,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> URDFBody:
         r = resolve(r)
     out = Out(strict)
     t = tree(r, "URDF", out)
+    led = followers(r, out)
     base = r.nodes[t.base]
     assets: dict[str, Path] = {}
     link_xml, joint_xml, trans_xml, gazebo_xml = [], [], [], []
@@ -102,6 +103,9 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> URDFBody:
             return
         d = r.nodes[j.driver[0]].drives[j.driver[1]]
         where = f"joints/{j.name}"
+        if j.name in led:
+            out.note(where, f"a {d.control} drive; ros2_control takes no commands on a mimic joint", "dropped")
+            return
         if d.control != "torque":
             out.note(where, f"a {d.control} drive; the URDF converter writes torque motors only", "dropped")
             return
@@ -143,6 +147,8 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> URDFBody:
         if dyn.get("damping") or dyn.get("friction"):
             lines.append(f'    <dynamics damping="{f(dyn.get("damping", 0.0))}" '
                          f'friction="{f(dyn.get("friction", 0.0))}"/>')
+        if j.name in led:
+            lines.append(f"    {mimic(led, j.name)}")
         if dyn.get("armature"):
             out.note(where, "armature; URDF has none", "dropped")
         if dyn.get("stiffness"):

@@ -6,6 +6,7 @@ base node's. So a body is the same in VSim, MJCF and URDF, link by link.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path
@@ -13,7 +14,7 @@ from typing import Callable, Optional
 
 from ..files import Problem, ValidationError
 from ..frames import I3, Tf
-from ..resolve import Resolved, RShape
+from ..resolve import Resolved, RHyperedge, RShape
 
 STAGE_MASS, STAGE_INERTIA = 1e-5, 1e-10
 """Mass (kg) and isotropic inertia (kg m²) of a stage or bodiless link with none given (`<target>:stage_mass`,
@@ -107,8 +108,8 @@ class Tree:
 
 def tree(r: Resolved, target: str, out: Out) -> Tree:
     """Lay `r` out as links, refusing what no tree converter builds: several components, a cycle, an anchored node
-    besides the base, a jointed edge entered from its child. What none of them writes (hyperedges, compliance,
-    joint start positions, drives that act on their own node) is reported dropped."""
+    besides the base, a jointed edge entered from its child. What none of them writes (tendons, slider-cranks,
+    compliance, joint start positions, drives that act on their own node) is reported dropped."""
     lay = r.layout()
     if len(lay.bases) > 1:
         out.refuse("graph", f"{target} builds one connected body; this graph has {len(lay.bases)}")
@@ -117,8 +118,9 @@ def tree(r: Resolved, target: str, out: Out) -> Tree:
     for n in r.nodes.values():
         if n.anchor is not None and n.id != lay.base:
             out.refuse(f"nodes/{n.id}", f"only the base ({lay.base}) may be anchored in {target}")
-    for h in r.hyperedges:
-        out.note(f"hyperedges/{h}", f"{r.hyperedges[h].kind} is not written by the {target} converter", "dropped")
+    for h in r.hyperedges.values():
+        if h.kind != "coupling":
+            out.note(f"hyperedges/{h.id}", f"{h.kind} is not written by the {target} converter", "dropped")
     for n in r.nodes.values():
         for d in n.drives.values():
             if d.control == "adhesion" or d.transmission != "joint":
@@ -161,6 +163,59 @@ def tree(r: Resolved, target: str, out: Out) -> Tree:
             frames[n] = Tf([row[:] for row in I3], pose[n].p)
     out.check()
     return Tree(lay.base, pose, link_of, links, frames, tree_link)
+
+
+def followers(r: Resolved, out: Out) -> dict[str, tuple[str, RHyperedge]]:
+    """Each coupled joint that follows another: its name → `(leader's name, coupling)`. Reports each non-zero offset
+    (the file starts at 0, where the coupling doesn't hold), with a pose where the joint's whole chain of couplings
+    holds."""
+    joints = {j.name: j for e in r.edges.values() for j in e.joints}
+    led = {}
+    for h in r.hyperedges.values():
+        if h.kind == "coupling":
+            a, b = (f"{e}/{k}" for e, k, _ in h.joints)
+            led[b] = (a, h)
+
+    def from_top(name: str) -> tuple[str, float, float]:
+        """`(top, A, B)`: joint `name` is at `A·x + B` when `top`, the joint its chain starts from, is at `x`."""
+        if name not in led:
+            return name, 1.0, 0.0
+        leader, h = led[name]
+        top, A, B = from_top(leader)
+        return top, h.ratio * A, h.ratio * B + h.offset
+
+    chains: dict[str, dict[str, tuple[float, float]]] = {}
+    for name in joints:
+        top, A, B = from_top(name)
+        chains.setdefault(top, {})[name] = (A, B)
+    for b, (_, h) in led.items():
+        if not h.offset:
+            continue
+        chain = chains[from_top(b)[0]]
+        lo, hi = -math.inf, math.inf
+        for name, (A, B) in chain.items():
+            j = joints[name]
+            if j.type in ("revolute", "prismatic") and j.limit is not None:
+                ends = sorted((q - B) / A for q in j.limit)
+                lo, hi = max(lo, ends[0]), min(hi, ends[1])
+        unit = "m" if joints[b].type == "prismatic" else "rad"
+        what = f"starts {abs(h.offset):.6g} {unit} off; "
+        if lo > hi:
+            what += "no pose within the joint limits matches"
+        else:
+            x = min(max(0.0, lo), hi)
+            what += "to match, start " + ", ".join(f"{n} at {A * x + B + 0.0:.6g}" for n, (A, B) in chain.items())
+        out.note(f"hyperedges/{h.id}", what, "default")
+    return led
+
+
+def mimic(led: dict[str, tuple[str, RHyperedge]], name: str) -> str:
+    """Joint `name`'s `<mimic>` element, the same in URDF and VSim.
+
+    - `led`: from `followers`, where `name` is a follower.
+    """
+    leader, h = led[name]
+    return f'<mimic joint="{leader}" multiplier="{f(h.ratio)}" offset="{f(h.offset)}"/>'
 
 
 def lost_collisions(r: Resolved, t: Tree, skips: Callable[[str, str], bool], out: Out) -> None:

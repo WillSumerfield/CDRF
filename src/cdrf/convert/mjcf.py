@@ -3,8 +3,9 @@
 The bodies are the tree converters' links (`_common`), each frame parallel to the base node's. Joints in series (a
 double joint, an anchor's joints) are several joints in one body, so MJCF needs no stages. Every body's inertial is
 written out from the resolved mass properties (`inertiafromgeom="false"`), so MuJoCo's own mesh inertia is never
-used. Contact and solver settings stay MuJoCo's defaults unless the graph states them (friction, soft contact). No
-floor, light or `<option>`: attach the robot to a scene (`MjSpec.attach`, `<include>`).
+used. Contact and solver settings stay MuJoCo's defaults unless the graph states them (friction, soft contact), but
+couplings are stiffer (`_COUPLING`). No floor, light or `<option>`: attach the robot to a scene (`MjSpec.attach`,
+`<include>`).
 
 Meshes are referenced by their path relative to the document's base; `save` copies them beside the file.
 """
@@ -21,11 +22,12 @@ from .. import inertia as M
 from ..frames import Tf
 from ..model import Document, VERSION
 from ..resolve import Resolved, RJoint, RNode, RShape, resolve
-from ._common import (Out, axis_in_base, contact_defaults, f, lost_collisions, mesh_path, sidecar, stage, tree,
-                      v)
+from ._common import (Out, axis_in_base, contact_defaults, f, followers, lost_collisions, mesh_path, sidecar,
+                      stage, tree, v)
 
 TARGET = "mjcf"
 _FRICTION = {"sliding": 1.0, "torsional": 0.005, "rolling": 0.0001}  # MuJoCo's defaults
+_COUPLING = 'solref="0.004 1" solimp="0.999 0.999 0.001"'  # MuJoCo's defaults let the ratio drift under load
 _SENSORS = {"touch": ["touch"], "force": ["force"], "torque": ["torque"], "imu": ["accelerometer", "gyro"],
             "magnetometer": ["magnetometer"], "velocimeter": ["velocimeter"], "frame": ["framepos", "framequat"]}
 
@@ -77,6 +79,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
         r = resolve(r)
     out = Out(strict)
     t = tree(r, "MJCF", out)
+    led = followers(r, out)
     base = r.nodes[t.base]
     meshes: dict[tuple, str] = {}  # (path, scale) → asset name
     assets: dict[str, Path] = {}
@@ -316,6 +319,13 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     parts += ["  <worldbody>", *world, "  </worldbody>"]
     if exclude:
         parts += ["  <contact>", *(f'    <exclude body1="{a}" body2="{b}"/>' for a, b in exclude), "  </contact>"]
+    if led:
+        parts.append("  <equality>")
+        for b, (a, h) in led.items():
+            parts.append(f'    <joint name="{h.id}" joint1="{b}" joint2="{a}" '
+                         f'polycoef="{v((h.offset, h.ratio, 0.0, 0.0, 0.0))}" {_COUPLING}/>')
+            out.note(f"hyperedges/{h.id}", f"coupling stiffness {_COUPLING}", "default")
+        parts.append("  </equality>")
     if actuator_xml:
         parts += ["  <actuator>", *actuator_xml, "  </actuator>"]
     if sensor_xml:
