@@ -44,7 +44,7 @@ class MJCFBody:
     - `links`: body → its node ids, head first.
     - `joints`: joint name → its body, anchor joints included.
     - `drivers`: joint name → `(node id, drive name)` of the drive turning it.
-    - `gears`: joint or tendon name → its actuator's gear: 1 for a position or velocity drive.
+    - `gears`: joint, tendon or slider-crank name → its actuator's gear: 1 for a position or velocity drive.
     - `sensors`: sensor name → `(body, site name)`; an imu or frame site gives two (`.acc`/`.gyro`, `.pos`/`.quat`).
     - `assets`: path in the file → the mesh file it is copied from on `save`.
     - `sidecar`: SPEC §11.4.
@@ -84,13 +84,14 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     if isinstance(r, Document):
         r = resolve(r)
     out = Out(strict)
-    t = tree(r, "MJCF", out, ("coupling", "fixed_tendon", "spatial_tendon"))
+    t = tree(r, "MJCF", out, ("coupling", "fixed_tendon", "spatial_tendon", "slider_crank"))
     led = followers(r, out)
     base = r.nodes[t.base]
     meshes: dict[tuple, str] = {}  # (path, scale) → asset name
     assets: dict[str, Path] = {}
     asset_xml, tendon_xml, actuator_xml, sensor_xml = [], [], [], []
-    routed = {(step, n, s) for h in r.hyperedges.values() for step, n, s in h.route}  # what tendons run through
+    routed = {(step, n, s) for h in r.hyperedges.values() for step, n, s in h.route}  # what hyperedges use
+    routed |= {("site", *end) for h in r.hyperedges.values() for end in (h.crank, h.slider) if end is not None}
     joints, drivers, gears, sensors = {}, {}, {}, {}
     separate_visuals = any(n.body is not None and n.body.visual is not n.body.collision and n.body.visual
                            for n in r.nodes.values())
@@ -98,7 +99,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     def actuator(d: RDrive, name: str, target: str, where: str, force: Optional[tuple] = None) -> bool:
         """Write drive `d` as actuator `name`; whether it was written.
 
-        - `target`: the XML attribute naming what it acts on.
+        - `target`: the XML attributes naming what it acts on.
         - `force`: the least and greatest force it may put on that; `None` when the joint holds its limits.
         """
         servo, gains = d.control in ("position", "velocity"), d.gains or {}
@@ -150,15 +151,18 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
             path = [f'<joint joint="{n}" coef="{f(coef)}"/>' for n, coef in coefs.items()]
         tag = "spatial" if spatial else "fixed"
         tendon_xml.extend([f'    <{tag} {" ".join(attrs)}>', *(f"      {p}" for p in path), f"    </{tag}>"])
-        d = h.drive
-        if d is None:
-            return
+        if h.drive is not None:
+            drive(h, f'tendon="{h.id}"')
+
+    def drive(h: RHyperedge, target: str) -> None:
+        """Write `h`'s drive as an actuator named after it; `target` as in `actuator`."""
+        d, where = h.drive, f"hyperedges/{h.id}"
         if d.transmission != "joint":
             out.note(where, "a site-transmission drive", "dropped")
             return
-        pull = UNLIMITED if d.effort is None else d.effort
-        force = (-pull, 0.0) if spatial else None if d.effort is None else (-pull, pull)
-        if actuator(d, h.id, f'tendon="{h.id}"', where, force) and d.velocity is not None:
+        most = UNLIMITED if d.effort is None else d.effort
+        force = (-most, 0.0) if h.kind == "spatial_tendon" else None if d.effort is None else (-most, most)
+        if actuator(d, h.id, target, where, force) and d.velocity is not None:
             out.note(where, "a velocity limit; MuJoCo has none", "dropped")
 
     def joint(j: RJoint, body: str, pos, axis, ind: str) -> str:
@@ -353,6 +357,9 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     for h in r.hyperedges.values():
         if h.kind in ("fixed_tendon", "spatial_tendon"):
             tendon(h)
+        elif h.kind == "slider_crank":  # only an actuator: the rod constrains nothing
+            crank, slider = (".".join(end) for end in (h.crank, h.slider))
+            drive(h, f'cranksite="{crank}" slidersite="{slider}" cranklength="{f(h.rod_length)}"')
 
     welded = base.anchor is not None and not base.anchor.joints
 

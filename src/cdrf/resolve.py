@@ -788,8 +788,12 @@ class Resolver:
             h.ratio = ev.num(ht.ratio, ("ratio",), 1.0)
             if h.ratio == 0:
                 ev.fail(("ratio",), "must not be 0", "math")
+        if ht.kind == "slider_crank":
+            h.rod_length = ev.num(ht.rod_length, ("rod_length",), 1.0, nonneg=True)
+            if h.rod_length == 0:
+                ev.fail(("rod_length",), "must not be 0", "math")
         h.offset = ev.num(ht.offset, ("offset",), 0.0)
-        for k in ("rod_length", "rest_length", "stiffness", "damping"):
+        for k in ("rest_length", "stiffness", "damping"):
             setattr(h, k, ev.num(getattr(ht, k), (k,), nonneg=True))
         if ht.kind == "spatial_tendon" and h.stiffness and h.rest_length is None:
             ev.fail(("stiffness",), "a spatial tendon with stiffness needs a rest_length", "math")

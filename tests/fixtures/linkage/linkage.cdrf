@@ -1,7 +1,7 @@
 {
   "cdrf": "1.0",
   "meta": {
-    "description": "Tendon, slider-crank and deformables (format-only in 1.0)."
+    "description": "Tendon, slider-crank and deformables (the deformables format-only in 1.0)."
   },
   "space": {
     "name": "fixtures/linkage",
