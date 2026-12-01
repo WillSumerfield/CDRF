@@ -134,13 +134,16 @@ What this is → [[MJCF converter]]
    differs from `dynamic` is reported. `condim`, which decides whether MuJoCo uses `torsional` and `rolling`, is the
    task's setting and isn't written. Soft contact is `solref` (stiffness and damping), which needs both: one alone is dropped
    and reported.
-7. `torque` drives are `<motor>`s with `gear` and `ctrlrange`, `effort` the joint's `actuatorfrcrange`; joint
-   `dynamics` map to `stiffness springref damping frictionloss armature`.
+7. Drives on joints: `torque` is a `<motor>` with `gear`, `position` a `<position>` with `kp` and `kv` (`kd`, else
+   0), and `velocity` a `<velocity>` whose `kv` is `kp`. A `position` or `velocity` drive's action is its target, so
+   MuJoCo's gear stays 1. `action_range` is `ctrlrange` and `effort` the joint's `actuatorfrcrange`. Joint `dynamics`
+   map to `stiffness springref damping frictionloss armature`.
 8. Sensors `touch` (a site sphere holding the node's link, or `mujoco:touch_radius`), `force`, `torque`, `imu`
    (`.acc`, `.gyro`), `magnetometer`, `velocimeter` and `frame` (`.pos`, `.quat`) are written.
 9. Collision exclusions are written as `<exclude>`, except between a body and its parent where MuJoCo already skips
    them. It doesn't skip a base welded to the world and that base's jointed children.
-10. `velocity` limits, `time_constant`, other controls, sensor noise, restitution, textures, collision groups,
+10. `velocity` limits, `time_constant`, other controls, a `position` or `velocity` drive without `kp`, `ki`, `kd` on
+    a `velocity` drive, a `gear` other than 1 on a `position` or `velocity` drive, sensor noise, restitution, textures, collision groups,
     other sensors and deformables are dropped and reported.
 11. A coupling is an `<equality>` `<joint>`: `joint1` the follower, `joint2` the leader,
     `polycoef="offset ratio 0 0 0"`. The follower's drive is written as on any joint. The coupling's stiffness is `solref="0.004 1"

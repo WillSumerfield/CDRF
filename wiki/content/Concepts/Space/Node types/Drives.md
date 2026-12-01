@@ -38,11 +38,24 @@ wherever it goes.
 | | VSim | MJCF | URDF |
 |---|---|---|---|
 | `torque` | `<motor>` with `gear` | `<motor>` with `gear` | ROS `<transmission>`, gear as `mechanicalReduction` |
-| other modes | reported | reported | reported |
+| `position` | reported | `<position>`: `kp`, and `kd` as `kv` | reported |
+| `velocity` | reported | `<velocity>`: `kp` as `kv` | reported |
+| `pneumatic`, `muscle` | reported | reported | reported |
 | `action_range` | the motor's limits | `ctrlrange` | reported |
 | `effort`, `velocity` | on the joint's `<limit>`; reported when the joint has no limit | `effort` as `actuatorfrcrange`; `velocity` reported | on the joint's `<limit>` |
 | `time_constant` | reported | reported | reported |
 | adhesion and site-transmission drives | reported | reported | reported |
+
+In MJCF, with action `u`, joint position `q` and speed `q̇`:
+- **Forces.** `position` applies `kp·(u − q) − kd·q̇`, and `velocity` applies `kp·(u − q̇)`. `effort` caps both. A
+  drive without `kp` is dropped whole. `ki`, and `kd` on a `velocity` drive, are dropped. All of these are reported.
+- **Gear.** `u` is the target itself, so any `gear` other than 1 is dropped and reported.
+- **Stability.** Strong damping on a light part can go unstable: the joint jitters, misses its target or blows up.
+  `effort` can hide it by capping the force, so MuJoCo may give no warning. It happens with MuJoCo's default
+  integrator, Euler, roughly when `kd·timestep` (`kp·timestep` for a `velocity` drive) is over twice the joint's
+  effective inertia, armature included. Lower the gain, shorten the timestep, or try
+  `<option integrator="implicitfast"/>`. The integrator and timestep affect the whole scene, so the converter sets
+  neither: your task does.
 
 ## Reference
 - [[Reference/04 Node types|§6.4 Drives]]

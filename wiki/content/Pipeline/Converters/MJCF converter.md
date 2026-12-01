@@ -24,14 +24,16 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
   with MuJoCo's defaults for the unstated ones. MuJoCo uses torsional friction only from `condim` 4 and
   rolling only at 6 (the default is 3). `condim` is the task's setting, so it isn't written. Soft contact (`solref`) needs both stiffness and damping; one
   alone is reported as dropped.
-- **Drives.** `torque` drives are `<motor>`s with `gear` and `ctrlrange`; `effort` is the joint's
-  `actuatorfrcrange`. Joint dynamics map to `stiffness springref damping frictionloss armature`.
+- **Drives.** On joints, `torque` drives are `<motor>`s with `gear`, and `position` and `velocity` drives are
+  `<position>` and `<velocity>` actuators with their gains (see [[Drives]] for the forces and how to keep them
+  stable). `action_range` is `ctrlrange`; `effort` is the joint's `actuatorfrcrange`. Joint dynamics map to `stiffness springref damping frictionloss armature`.
 - **[[Couplings]]** are `<equality>` joints named after the hyperedge. They are stiffer than MuJoCo's default
   (`solref="0.004 1" solimp="0.999 0.999 0.001"`), a reported default.
 - **Sensors.** `touch`, `force`, `torque`, `imu`, `magnetometer`, `velocimeter` and `frame` are written.
 - **Exclusions** are written as `<exclude>`, except between a body and its parent where MuJoCo already skips them.
   It doesn't when the parent is welded to the world, so a fixed base gets one for each child it shouldn't hit.
-- **Reports** velocity limits, `time_constant`, control modes other than torque, sensor noise, restitution, textures,
+- **Reports** velocity limits, `time_constant`, other control modes, drive settings MuJoCo has no match
+  for (see [[Drives]]), sensor noise, restitution, textures,
   collision groups, other sensors and deformables, plus what [[Pipeline/Converters/index|every converter]] reports.
 - **Refuses** what every converter does: see [[Pipeline/Converters/index|Converters]]. Closing cycles with equality
   constraints isn't built yet.
@@ -46,3 +48,4 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
 ## Relates To
 - [[Pipeline/Converters/index|Converters]]: parent
 - [[VSim converter]]: the shared link tree
+- [[Drives]]: drive forces and stability
