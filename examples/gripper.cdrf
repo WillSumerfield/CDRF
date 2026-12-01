@@ -29,7 +29,7 @@
                   "imu":     {"sensor": {"kind": "imu", "noise": 0.01}}},
         "body": {"collision": [{"box": {"size": [0.04, 0.06, 0.01]}, "material": "aluminium", "group": "palm"}]},
         "drives": {"slide": {"control": "position", "gains": {"kp": 200, "kd": 20}, "effort": 50},
-                   "yaw":   {"control": "position", "gains": {"kp": 20, "kd": 2}, "effort": 5}}
+                   "yaw":   {"control": "position", "gains": {"kp": 0.2, "kd": 0.02}, "effort": 5}}
       },
       "Proximal": {
         "features": {"length": {"type": "real", "min": 0.02, "max": 0.06, "default": 0.04, "unit": "m"}},
@@ -82,7 +82,7 @@
     }
   },
   "graph": {
-    "space": {"name": "examples/gripper", "hash": "sha256:85ca58755f79892fc1e9dcb741d6a7f0453ea0a6cad322430e188b2aa9efb63e"},
+    "space": {"name": "examples/gripper", "hash": "sha256:44998612760a2710e604e8192b2502cb50c36994e484c274dba0930bbdf0f4ad"},
     "nodes": {
       "palm": {"type": "Palm"},
       "p0": {"type": "Proximal"}, "d0": {"type": "Distal", "features": {"length": 0.03}}, "pad0": {"type": "Pad"},

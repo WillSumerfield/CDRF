@@ -182,3 +182,18 @@ def test_the_gripper_drives_its_anchor_joints():
     b = mjcf.convert(cdrf.read(ROOT / "examples" / "gripper.cdrf"))
     assert b.drivers == {"palm.anchor/0": ("palm", "slide"), "palm.anchor/1": ("palm", "yaw")}
     assert mujoco.MjModel.from_xml_string(b.xml).nu == 2
+
+
+def test_the_gripper_reaches_its_targets_with_mujocos_defaults():
+    """The effort limit hides an unstable servo from MuJoCo's warnings, so check where the joints end up."""
+    m = mujoco.MjModel.from_xml_string(mjcf.convert(cdrf.read(ROOT / "examples" / "gripper.cdrf")).xml)
+    assert m.opt.integrator == mujoco.mjtIntegrator.mjINT_EULER and m.opt.timestep == 0.002
+    d = mujoco.MjData(m)
+    target = {"palm.anchor/0": 0.1, "palm.anchor/1": 0.3}
+    for n, u in target.items():
+        d.actuator(n).ctrl[0] = u
+    for _ in range(1500):
+        mujoco.mj_step(m, d)
+    for n, u in target.items():
+        assert d.joint(n).qpos[0] == pytest.approx(u, abs=1e-3)
+        assert d.joint(n).qvel[0] == pytest.approx(0, abs=1e-3)
