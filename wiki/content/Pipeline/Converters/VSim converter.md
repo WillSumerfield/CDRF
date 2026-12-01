@@ -23,6 +23,7 @@ vsim.save(vsim.convert(doc), "walker.vsim")
 - **Writes** `touch` sensors, `torque` drives (gear, action range as limits), joint limits with effort and velocity,
   and joint dynamics. An unstated effort or velocity on a limited joint is 3.4e38, a reported default; on a joint with
   no limit, a stated one is reported as dropped.
+- **[[Couplings]]** are a `<mimic>` on the follower, whose drive is written as on any joint.
 - **Reports** other sensors and control modes, sensor noise, `time_constant`, `spring_ref`, friction, restitution and
   contact (VSim takes them through its API, not its file), colours, textures, ellipsoids, collision groups,
   exclusions between non-adjacent links and deformables, plus what

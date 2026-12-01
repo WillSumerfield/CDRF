@@ -74,7 +74,8 @@ A graph is valid when all of these hold; a reader **must** report every failure,
 4. every edge: its nodes exist, its ports exist on them, and its type's `parent`, `child`, both port patterns and
    `where` match, and `initial`, if given, has one entry per joint;
 5. no port carries more than one edge;
-6. every hyperedge: its members exist and match their roles, and every site, joint index and drive it names exists;
+6. every hyperedge: its members exist and match their roles, and every site, joint index and drive it names exists, and
+   couplings follow §8's rules;
 7. every expression evaluates to the kind of value its field needs;
 8. every drive a joint names exists on its driver;
 9. its `torso`, if given, names a node whose type has `torso: true`.

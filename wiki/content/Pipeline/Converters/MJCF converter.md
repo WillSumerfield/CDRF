@@ -26,6 +26,8 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
   alone is reported as dropped.
 - **Drives.** `torque` drives are `<motor>`s with `gear` and `ctrlrange`; `effort` is the joint's
   `actuatorfrcrange`. Joint dynamics map to `stiffness springref damping frictionloss armature`.
+- **[[Couplings]]** are `<equality>` joints named after the hyperedge. They are stiffer than MuJoCo's default
+  (`solref="0.004 1" solimp="0.999 0.999 0.001"`), a reported default.
 - **Sensors.** `touch`, `force`, `torque`, `imu`, `magnetometer`, `velocimeter` and `frame` are written.
 - **Exclusions** are written as `<exclude>`, except between a body and its parent where MuJoCo already skips them.
   It doesn't when the parent is welded to the world, so a fixed base gets one for each child it shouldn't hit.
@@ -34,7 +36,8 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
 - **Refuses** what every converter does: see [[Pipeline/Converters/index|Converters]]. Closing cycles with equality
   constraints isn't built yet.
 - **Meshes** are copied beside the file; ASCII STLs are rewritten as binary, the only STL MuJoCo reads.
-- Solver settings aren't written, so MuJoCo's defaults stand. The `mujoco:` features read are `stage_mass`,
+- Solver settings other than a coupling's stiffness and stated soft contact aren't written, so MuJoCo's defaults
+  stand. The `mujoco:` features read are `stage_mass`,
   `stage_inertia` and `touch_radius`.
 
 ## Reference

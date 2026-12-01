@@ -19,6 +19,7 @@ tendon and one curl coupling per finger:
 
 ## Rules
 - Every member must exist and match its role's pattern.
+- [[Couplings]] have rules of their own, such as one leader per joint.
 
 ## Reference
 - [[Reference/08 Graph|§10 Graph]]

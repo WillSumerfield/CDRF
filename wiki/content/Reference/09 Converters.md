@@ -25,7 +25,7 @@ What this is → [[Output names]]
 | joint `k` of edge `e` | `e/k` |
 | anchor joint `k` of node `n` | `n.anchor/k` |
 | site `s` of node `n`, and its sensor | `n.s` (MJCF: an imu's sensors are `n.s.acc` and `n.s.gyro`, a frame's `n.s.pos` and `n.s.quat`) |
-| hyperedge `h` | `h` |
+| hyperedge `h` | `h` (a coupling in VSim and URDF has no name: it is part of its follower joint) |
 | actuator of a joint or hyperedge | the joint's or hyperedge's name |
 | fixed joint of a rigid edge, where a converter keeps its child as its own body | `e` |
 | link between joints in series (a stage), after joint `j` | `j.stage` |
@@ -69,7 +69,12 @@ In order of preference, a converter:
 3. emulates it (e.g. a capsule as a cylinder and two spheres) and reports the emulation;
 4. drops it and reports it.
 
-Every converter today drops and reports: hyperedges; compliance, on rigid edges too; a non-zero `initial` (the file
+Every converter writes couplings. The file still starts every joint at 0, where a coupling with a non-zero `offset`
+doesn't hold, so each of those is reported as a default: how far off it starts, and start positions for every joint
+in its chain that match. They are the ones closest to the chain's first leader at 0 that keep every joint within its
+limits; if there are none, the report says so. The task sets them.
+
+Every converter today drops and reports: tendons and slider-cranks; compliance, on rigid edges too; a non-zero `initial` (the file
 starts every joint at 0); adhesion and site-transmission drives; and collisions §9.1 asks for that the output can't
 make, because the two nodes share a link or their links never collide. Nodes that can't move relative to each other
 count only across an edge with `collide: true`. On each collision shape it writes, it reports as a default every
@@ -110,6 +115,7 @@ What this is → [[VSim converter]]
    and is referenced by absolute path, not copied.
 7. VSim has no true cylinder: it builds one as a capsule of the same radius and length (caps included in its mass
    and contacts), reported as an emulation.
+8. A coupling is a `<mimic>` (`joint`, `multiplier`, `offset`) on its follower, whose drive is written as on any joint.
 
 ### 11.6 MJCF
 <!-- wiki -->
@@ -136,6 +142,9 @@ What this is → [[MJCF converter]]
    them. It doesn't skip a base welded to the world and that base's jointed children.
 10. `velocity` limits, `time_constant`, other controls, sensor noise, restitution, textures, collision groups,
     other sensors and deformables are dropped and reported.
+11. A coupling is an `<equality>` `<joint>`: `joint1` the follower, `joint2` the leader,
+    `polycoef="offset ratio 0 0 0"`. The follower's drive is written as on any joint. The coupling's stiffness is `solref="0.004 1"
+    solimp="0.999 0.999 0.001"`, stiffer than MuJoCo's default, reported as a default.
 
 ### 11.7 URDF
 <!-- wiki -->
@@ -159,6 +168,8 @@ What this is → [[URDF converter]]
    exclusions between non-adjacent links, torsional and rolling friction, a `dynamic` that differs from `static`, a
    collision mesh's `convex` (the loader decides) and deformables are dropped and reported.
 7. Loaders are taken to skip collisions between a joint's two links, as MuJoCo and VSim do.
+8. A coupling is a `<mimic>` (`joint`, `multiplier`, `offset`) on its follower. The follower's drive is dropped and
+   reported, since ros2_control takes no commands on a mimic joint; its `effort` and `velocity` stay on `<limit>`.
 
 MJCF and URDF reference meshes by their path relative to the document's base; saving copies them beside the file,
 an ASCII STL written as binary (the only STL MuJoCo reads).

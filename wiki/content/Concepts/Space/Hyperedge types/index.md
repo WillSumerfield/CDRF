@@ -28,16 +28,17 @@ and the graph binds one per finger: `"c0": {"type": "curl", "members": {"a": "e0
 
 ## Rules
 - In a graph, every member must exist and match its role, and every site, joint index and drive named must exist.
+- A joint follows at most one other, without loops: see [[Couplings]].
 
 ## In simulators
-No converter writes hyperedges yet; all three report them. MJCF can hold all four kinds natively. VSim holds tendons
-only through its API, which the [[Sidecar]]'s `applied` is meant to carry.
+Every converter writes [[Couplings]]. None writes tendons or slider-cranks yet; all three report them. MJCF can hold
+all four kinds natively. VSim holds tendons only through its API, which the [[Sidecar]]'s `applied` is meant to carry.
 
 ## Reference
 - [[Reference/06 Hyperedge types|§8 Hyperedge types]]
 
 ## Contains
-- [[Couplings]]: joints held in a fixed ratio
+- [[Couplings]]: one joint following another
 - [[Tendons]]: fixed and spatial cords
 - [[Slider cranks]]: rods between two sites
 

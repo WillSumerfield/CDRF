@@ -13,6 +13,7 @@ Every CDRF term, one line each, linked to its page.
 | **Base** | converter | the node a tree converter builds out from: the torso, else the first anchored node. See [[Layout]] |
 | **Body** | space | what a node type is made of: shapes, mass, or a deformable mesh. See [[Concepts/Space/Node types/Body/index\|Body]] |
 | **Converter** | tool | a program that writes a graph as one simulator's robot file. See [[Pipeline/Converters/index\|Converters]] |
+| **Coupling** | space | a hyperedge type that makes one joint (the follower) follow another (the leader) at a fixed ratio. See [[Couplings]] |
 | **Drive** | space | an actuator on a node type. See [[Drives]] |
 | **Driver** | space | which drive turns a joint: the parent's, the child's, or none. See [[Joints]] |
 | **Edge** | graph | one join between two nodes. See [[Edges]] |

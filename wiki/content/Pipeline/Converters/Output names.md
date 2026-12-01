@@ -13,7 +13,7 @@ simulator by its name in the graph. The walker's first knee is link `l0`, and th
 | joint `k` of edge `e` | `e/k` |
 | anchor joint `k` of node `n` | `n.anchor/k` |
 | site `s` of node `n`, and its sensor | `n.s` (MJCF: an imu's sensors are `n.s.acc` and `n.s.gyro`, a frame's `n.s.pos` and `n.s.quat`) |
-| hyperedge `h` (none is written yet) | `h` |
+| hyperedge `h` | `h` (a coupling in VSim and URDF has no name: it is part of its follower joint) |
 | actuator of a joint or hyperedge | the joint's or hyperedge's name |
 | fixed joint of a rigid edge, kept as its own body | `e` |
 | stage link after joint `j` | `j.stage` |

@@ -23,6 +23,8 @@ urdf.save(urdf.convert(doc), "out/walker.urdf")
   and a `<mujoco><compiler>` block that keeps visuals, fixed links and mesh paths.
 - **Limits.** `effort` and `velocity` go on the joint's `<limit>`; on a limited joint, unstated ones are 3.4e38, a
   reported default.
+- **[[Couplings]]** are a `<mimic>` on the follower. Its drive is dropped and reported, since ros2_control takes no
+  commands on a mimic joint; `effort` and `velocity` stay on its `<limit>`.
 - **Reports** joint stiffness (as emulated: only Gazebo reads it), and as dropped: armature, action ranges,
   `time_constant`, control modes other than torque, sensors other than `touch`, sensor noise, restitution,
   textures, ellipsoids, collision groups, exclusions between non-adjacent links, torsional and rolling friction, a

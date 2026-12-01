@@ -30,13 +30,15 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
 
 | `kind` | Fields (**bold** required) | Means |
 |---|---|---|
-| `coupling` | **`joints`** (two), **`ratio`**, `offset` (default `0`) | `q_b = ratio·q_a + offset`, `a` the first joint and `b` the second, held exactly. A gear train or mimic joint |
+| `coupling` | **`joints`** (two), **`ratio`**, `offset` (default `0`) | `q_b = ratio·q_a + offset`, `a` the first joint (the leader) and `b` the second (the follower), held as closely as the simulator allows. A gear train or mimic joint |
 | `fixed_tendon` | **`joints`**, each with **`coef`**; `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a length `L = Σ coefₖ·qₖ` with a spring about `rest_length`, limits on `L`, and optionally an actuator on `L` |
 | `spatial_tendon` | **`route`** (two or more steps); `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a cord through `{"site": …}` points in order, wrapping around `{"wrap": …}` sites (§6.2); `L` its length |
 | `slider_crank` | **`crank`**, **`slider`** (sites), **`rod_length`**, **`drive`** | a rod of fixed length from the crank site to the slider site; the drive acts along the slider site's z |
 
 1. A hyperedge's `drive` is a drive (§6.4) acting on `L` (tendons) or the slider.
 2. A coupling has no drive: the joints it couples keep their own.
+3. A coupling's `ratio` is not 0, and its two joints differ. In a graph, a joint follows at most one other, and
+   couplings form no loop, even where they agree. Chains are fine: a follower may lead other joints.
 <!-- wiki -->
 
 ## Relates To
