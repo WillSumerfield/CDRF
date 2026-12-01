@@ -5,8 +5,8 @@ tags: [leaf]
 > **Lives in:** the [[Concepts/Graph/index|graph]]. Its type lives in the space.
 
 ## Summary
-A hyperedge is one coupling, tendon or linkage in a robot, bound to particular parts. The gripper has one flexor
-tendon and one curl coupling per finger:
+A hyperedge is one coupling, tendon or linkage in a robot, bound to particular parts. The gripper has a curl
+coupling on each finger and a flexor tendon on one:
 
 ```json
 "t0": {"type": "flexor", "members": {"base": "palm", "mid": "p0", "tip": "d0"}},
@@ -19,7 +19,7 @@ tendon and one curl coupling per finger:
 
 ## Rules
 - Every member must exist and match its role's pattern.
-- [[Couplings]] have rules of their own, such as one leader per joint.
+- [[Couplings]] and [[Tendons]] have rules of their own, such as one leader per joint.
 
 ## Reference
 - [[Reference/08 Graph|§10 Graph]]

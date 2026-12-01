@@ -39,6 +39,11 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
 2. A coupling has no drive: the joints it couples keep their own.
 3. A coupling's `ratio` is not 0, and its two joints differ. In a graph, a joint follows at most one other, and
    couplings form no loop, even where they agree. Chains are fine: a follower may lead other joints.
+4. Positive force on a tendon lengthens it. A spatial tendon is a cord, so its spring and drive only pull: the spring
+   acts only while `L` is over `rest_length`, and the drive's force is never positive. Pulling with a `torque` drive
+   takes a negative `gear·u`. A fixed tendon's spring and drive act both ways.
+5. A spatial tendon whose `stiffness` isn't 0 needs a `rest_length`. A fixed tendon's `rest_length` is 0 when unset.
+6. In a `route`, each wrap has a site just before it and one just after.
 <!-- wiki -->
 
 ## Relates To

@@ -25,7 +25,8 @@ site-transmission drive pushes.
 - A hyperedge names sites as `role.site`; they must exist.
 
 ## In simulators
-Only sites with a sensor a converter supports are written, named `<node>.<site>`. See [[Output names]].
+Sites with a sensor the converter supports are written, named `<node>.<site>`. MJCF also writes the sites a tendon
+runs through, and each wrap it uses as the geom `<node>.<site>.wrap`, which doesn't collide. See [[Output names]].
 
 ## Reference
 - [[Reference/04 Node types#6.2 Sites **E**|§6.2 Sites]]

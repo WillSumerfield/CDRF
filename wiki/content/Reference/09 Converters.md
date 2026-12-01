@@ -25,6 +25,7 @@ What this is → [[Output names]]
 | joint `k` of edge `e` | `e/k` |
 | anchor joint `k` of node `n` | `n.anchor/k` |
 | site `s` of node `n`, and its sensor | `n.s` (MJCF: an imu's sensors are `n.s.acc` and `n.s.gyro`, a frame's `n.s.pos` and `n.s.quat`) |
+| wrap at site `s` of node `n` (MJCF) | the geom `n.s.wrap` |
 | hyperedge `h` | `h` (a coupling in VSim and URDF has no name: it is part of its follower joint) |
 | actuator of a joint or hyperedge | the joint's or hyperedge's name |
 | fixed joint of a rigid edge, where a converter keeps its child as its own body | `e` |
@@ -74,7 +75,7 @@ doesn't hold, so each of those is reported as a default: how far off it starts, 
 in its chain that match. They are the ones closest to the chain's first leader at 0 that keep every joint within its
 limits; if there are none, the report says so. The task sets them.
 
-Every converter today drops and reports: tendons and slider-cranks; compliance, on rigid edges too; a non-zero `initial` (the file
+MJCF also writes tendons; VSim and URDF drop and report them. Every converter today drops and reports: slider-cranks; compliance, on rigid edges too; a non-zero `initial` (the file
 starts every joint at 0); adhesion and site-transmission drives; and collisions §9.1 asks for that the output can't
 make, because the two nodes share a link or their links never collide. Nodes that can't move relative to each other
 count only across an edge with `collide: true`. On each collision shape it writes, it reports as a default every
@@ -148,6 +149,18 @@ What this is → [[MJCF converter]]
 11. A coupling is an `<equality>` `<joint>`: `joint1` the follower, `joint2` the leader,
     `polycoef="offset ratio 0 0 0"`. The follower's drive is written as on any joint. The coupling's stiffness is `solref="0.004 1"
     solimp="0.999 0.999 0.001"`, stiffer than MuJoCo's default, reported as a default.
+12. A tendon is a `<fixed>` or `<spatial>`: `damping`, `limit` as `range`, and, when `stiffness` isn't 0,
+    `stiffness` with `springlength` `"0 rest_length"` (spatial, so it only pulls) or `"rest_length"` (fixed). MuJoCo
+    applies the damping even while a cord is slack. A fixed tendon adds up the `coef`s of a joint listed more than
+    once.
+13. The sites a route names are written, whether or not they have a sensor. A wrap is a `<geom>` that doesn't collide
+    and adds no mass. MuJoCo ignores a wrap cylinder's length, which is dropped and reported.
+14. A tendon's drive is written as in 7, acting on the tendon, except that its force limits are the actuator's
+    `forcerange`: from `-effort` (-3.4e38 when unset) to 0 for a spatial tendon, so it only pulls, and ±`effort`, when
+    set, for a fixed one. MuJoCo applies `forcerange` before `gear`, so a `torque` drive's limits are divided by its
+    `gear`. A site-transmission drive is dropped and reported.
+15. MuJoCo ignores a range whose ends are equal (a limit, an `action_range`, or an `effort` of 0). The lower end is
+    moved down by 1e-9 (times its size, if over 1) so that it applies.
 
 ### 11.7 URDF
 <!-- wiki -->

@@ -29,11 +29,15 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
   stable). `action_range` is `ctrlrange`; `effort` is the joint's `actuatorfrcrange`. Joint dynamics map to `stiffness springref damping frictionloss armature`.
 - **[[Couplings]]** are `<equality>` joints named after the hyperedge. They are stiffer than MuJoCo's default
   (`solref="0.004 1" solimp="0.999 0.999 0.001"`), a reported default.
+- **[[Tendons]]** are `<fixed>` or `<spatial>`, with their drives as actuators of the same name. A cord's spring and
+  drive only pull. The sites it runs through are written, and its wraps are geoms that don't collide.
+- **Equal ends.** MuJoCo ignores a range whose ends are equal, such as an `effort` of 0, so the lower end is moved
+  down very slightly (1e-9).
 - **Sensors.** `touch`, `force`, `torque`, `imu`, `magnetometer`, `velocimeter` and `frame` are written.
 - **Exclusions** are written as `<exclude>`, except between a body and its parent where MuJoCo already skips them.
   It doesn't when the parent is welded to the world, so a fixed base gets one for each child it shouldn't hit.
 - **Reports** velocity limits, `time_constant`, other control modes, drive settings MuJoCo has no match
-  for (see [[Drives]]), sensor noise, restitution, textures,
+  for (see [[Drives]]), a wrap cylinder's length, sensor noise, restitution, textures,
   collision groups, other sensors and deformables, plus what [[Pipeline/Converters/index|every converter]] reports.
 - **Refuses** what every converter does: see [[Pipeline/Converters/index|Converters]]. Closing cycles with equality
   constraints isn't built yet.

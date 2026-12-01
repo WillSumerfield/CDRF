@@ -46,6 +46,9 @@ wherever it goes.
 | `time_constant` | reported | reported | reported |
 | adhesion and site-transmission drives | reported | reported | reported |
 
+The table is for drives on joints. In MJCF, [[Tendons]] can have `torque`, `position` and `velocity` drives too, with
+`L` in place of `q`; a spatial tendon's only pulls.
+
 In MJCF, with action `u`, joint position `q` and speed `q̇`:
 - **Forces.** `position` applies `kp·(u − q) − kd·q̇`, and `velocity` applies `kp·(u − q̇)`. `effort` caps both. A
   drive without `kp` is dropped whole. `ki`, and `kd` on a `velocity` drive, are dropped. All of these are reported.

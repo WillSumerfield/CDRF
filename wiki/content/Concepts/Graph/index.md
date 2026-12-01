@@ -42,7 +42,7 @@ or an invalid space stops it before the graph):
 4. every edge's nodes and ports exist and fit its edge type, `where` included, and `initial` has one entry per joint;
 5. no port has two edges;
 6. every hyperedge's members fit their roles, the sites, joints and drives it names exist, and
-   [[Couplings|couplings]] follow their rules;
+   [[Couplings|couplings]] and [[Tendons|tendons]] follow their rules;
 7. every expression gives the kind of value its field needs;
 8. every drive a joint names exists on its driver;
 9. its `torso`, if given, has a type with `torso: true`.

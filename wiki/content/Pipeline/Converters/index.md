@@ -28,7 +28,8 @@ vsim.save(body, "walker.vsim")      # walker.vsim + walker.vsim.json (the sideca
   refused instead.
 - **Couplings** are written by all three. A non-zero `offset` is reported as a default, with a start pose that
   matches when there is one: see [[Couplings]].
-- **Reported by all three:** tendons, slider-cranks, compliance, a non-zero `initial`, adhesion and site-transmission drives,
+- **Tendons** are written by MJCF, and reported by VSim and URDF: see [[Tendons]].
+- **Reported by all three:** slider-cranks, compliance, a non-zero `initial`, adhesion and site-transmission drives,
   and collisions the output can't make (see [[Collision]]). Contact numbers left unstated on a shape are reported as
   defaults.
 - **Simulator features.** `vsim:…`, `mujoco:…` and `urdf:…` features are for one converter only. The ones read today
