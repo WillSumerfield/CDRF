@@ -31,6 +31,8 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
   (`solref="0.004 1" solimp="0.999 0.999 0.001"`), a reported default.
 - **[[Tendons]]** are `<fixed>` or `<spatial>`, with their drives as actuators of the same name. A cord's spring and
   drive only pull. The sites it runs through are written, and its wraps are geoms that don't collide.
+- **[[Slider cranks]]** are actuators of the same name. Nothing holds the rod in place, and the two sites are
+  written.
 - **Equal ends.** MuJoCo ignores a range whose ends are equal, such as an `effort` of 0, so the lower end is moved
   down very slightly (1e-9).
 - **Sensors.** `touch`, `force`, `torque`, `imu`, `magnetometer`, `velocimeter` and `frame` are written.

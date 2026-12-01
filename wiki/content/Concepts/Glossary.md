@@ -33,9 +33,11 @@ Every CDRF term, one line each, linked to its page.
 | **Profile** | space | extra rules a space keeps for a kind of tool. See [[Chain profile]] |
 | **Sidecar** | converter | a JSON file next to a converter's output, reporting what the target couldn't hold. See [[Sidecar]] |
 | **Site** | space | a frame on a node type for sensors, tendons and thrust. See [[Sites]] |
+| **Slider-crank** | space | a hyperedge type whose drive pushes a pin along a rail, and a rod passes the push to a crank. See [[Slider cranks]] |
 | **Space** | space | the catalogue of parts and the rules for joining them. See [[Concepts/Space/index\|Space]] |
 | **Space hash** | space | the space's identity: a SHA-256 of its canonical form. See [[Space hash]] |
 | **Stage** | converter | a tiny-mass link a converter puts between two joints in series. See [[Output names]] |
+| **Tendon** | space | a hyperedge type that moves joints through a length: a cord's (spatial), or a weighted sum of joint positions (fixed). See [[Tendons]] |
 | **Torso** | both | the part a robot is built out from. See [[Torso]] |
 
 ## Relates To

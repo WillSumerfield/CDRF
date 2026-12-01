@@ -541,9 +541,9 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
 | `coupling` | **`joints`** (two), **`ratio`**, `offset` (default `0`) | `q_b = ratio·q_a + offset`, `a` the first joint (the leader) and `b` the second (the follower), held as closely as the simulator allows. A gear train or mimic joint |
 | `fixed_tendon` | **`joints`**, each with **`coef`**; `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a length `L = Σ coefₖ·qₖ` with a spring about `rest_length`, limits on `L`, and optionally an actuator on `L` |
 | `spatial_tendon` | **`route`** (two or more steps); `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a cord through `{"site": …}` points in order, wrapping around `{"wrap": …}` sites (§6.2); `L` its length |
-| `slider_crank` | **`crank`**, **`slider`** (sites), **`rod_length`**, **`drive`** | a rod of fixed length from the crank site to the slider site; the drive acts along the slider site's z |
+| `slider_crank` | **`crank`**, **`slider`** (sites), **`rod_length`**, **`drive`** | a rod of fixed length from the crank site to a pin on the slider site's z axis; the drive acts on the pin's travel `x` |
 
-1. A hyperedge's `drive` is a drive (§6.4) acting on `L` (tendons) or the slider.
+1. A hyperedge's `drive` is a drive (§6.4) acting on `L` (tendons) or `x` (slider-cranks).
 2. A coupling has no drive: the joints it couples keep their own.
 3. A coupling's `ratio` is not 0, and its two joints differ. In a graph, a joint follows at most one other, and
    couplings form no loop, even where they agree. Chains are fine: a follower may lead other joints.
@@ -552,6 +552,11 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
    takes a negative `gear·u`. A fixed tendon's spring and drive act both ways.
 5. A spatial tendon whose `stiffness` isn't 0 needs a `rest_length`. A fixed tendon's `rest_length` is 0 when unset.
 6. In a `route`, each wrap has a site just before it and one just after.
+7. A slider-crank's pin is a point, not a body. Of the two points on the slider site's z axis that are `rod_length`
+   from the crank site, it is the one with the lower z. `x` is its z in the slider site's frame, and positive force
+   pushes it along +z. The rod only passes on the drive's force: it doesn't constrain the bodies. Where the rod can't
+   reach the axis, the pin's position is up to the simulator.
+8. A slider-crank's `rod_length` is more than 0.
 
 ---
 
@@ -653,7 +658,7 @@ A graph is valid when all of these hold; a reader **must** report every failure,
    `where` match, and `initial`, if given, has one entry per joint;
 5. no port carries more than one edge;
 6. every hyperedge: its members exist and match their roles, and every site, joint index and drive it names exists, and
-   couplings and tendons follow §8's rules;
+   couplings, tendons and slider-cranks follow §8's rules;
 7. every expression evaluates to the kind of value its field needs;
 8. every drive a joint names exists on its driver;
 9. its `torso`, if given, names a node whose type has `torso: true`.
@@ -718,7 +723,8 @@ doesn't hold, so each of those is reported as a default: how far off it starts, 
 in its chain that match. They are the ones closest to the chain's first leader at 0 that keep every joint within its
 limits; if there are none, the report says so. The task sets them.
 
-MJCF also writes tendons; VSim and URDF drop and report them. Every converter today drops and reports: slider-cranks; compliance, on rigid edges too; a non-zero `initial` (the file
+MJCF also writes tendons and slider-cranks; VSim and URDF drop and report them. Every converter today drops and
+reports: compliance, on rigid edges too; a non-zero `initial` (the file
 starts every joint at 0); adhesion and site-transmission drives; and collisions §9.1 asks for that the output can't
 make, because the two nodes share a link or their links never collide. Nodes that can't move relative to each other
 count only across an edge with `collide: true`. On each collision shape it writes, it reports as a default every
@@ -798,6 +804,9 @@ The sidecar is JSON:
     `gear`. A site-transmission drive is dropped and reported.
 15. MuJoCo ignores a range whose ends are equal (a limit, an `action_range`, or an `effort` of 0). The lower end is
     moved down by 1e-9 (times its size, if over 1) so that it applies.
+16. A slider-crank is only an actuator, with `cranksite`, `slidersite` and `cranklength`. Its two sites are always
+    written. Its drive is written as in 14, with force limits of ±`effort` when set. Where the rod can't reach,
+    MuJoCo puts the pin level with the crank.
 
 ### 11.7 URDF
 

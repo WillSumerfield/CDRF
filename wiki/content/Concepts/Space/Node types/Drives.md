@@ -47,7 +47,7 @@ wherever it goes.
 | adhesion and site-transmission drives | reported | reported | reported |
 
 The table is for drives on joints. In MJCF, [[Tendons]] can have `torque`, `position` and `velocity` drives too, with
-`L` in place of `q`; a spatial tendon's only pulls.
+`L` in place of `q`; a spatial tendon's only pulls. So can [[Slider cranks]], with the pin's travel in place of `q`.
 
 In MJCF, with action `u`, joint position `q` and speed `q̇`:
 - **Forces.** `position` applies `kp·(u − q) − kd·q̇`, and `velocity` applies `kp·(u − q̇)`. `effort` caps both. A
@@ -68,3 +68,4 @@ In MJCF, with action `u`, joint position `q` and speed `q̇`:
 - [[Joints]]: what drives turn
 - [[Anchors]]: anchor joints use `self` drives
 - [[Tendons]]: a tendon can carry its own drive
+- [[Slider cranks]]: a drive that pushes through a rod

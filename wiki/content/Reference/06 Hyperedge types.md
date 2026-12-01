@@ -33,9 +33,9 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
 | `coupling` | **`joints`** (two), **`ratio`**, `offset` (default `0`) | `q_b = ratio·q_a + offset`, `a` the first joint (the leader) and `b` the second (the follower), held as closely as the simulator allows. A gear train or mimic joint |
 | `fixed_tendon` | **`joints`**, each with **`coef`**; `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a length `L = Σ coefₖ·qₖ` with a spring about `rest_length`, limits on `L`, and optionally an actuator on `L` |
 | `spatial_tendon` | **`route`** (two or more steps); `rest_length`, `stiffness`, `damping`, `limit`; `drive` | a cord through `{"site": …}` points in order, wrapping around `{"wrap": …}` sites (§6.2); `L` its length |
-| `slider_crank` | **`crank`**, **`slider`** (sites), **`rod_length`**, **`drive`** | a rod of fixed length from the crank site to the slider site; the drive acts along the slider site's z |
+| `slider_crank` | **`crank`**, **`slider`** (sites), **`rod_length`**, **`drive`** | a rod of fixed length from the crank site to a pin on the slider site's z axis; the drive acts on the pin's travel `x` |
 
-1. A hyperedge's `drive` is a drive (§6.4) acting on `L` (tendons) or the slider.
+1. A hyperedge's `drive` is a drive (§6.4) acting on `L` (tendons) or `x` (slider-cranks).
 2. A coupling has no drive: the joints it couples keep their own.
 3. A coupling's `ratio` is not 0, and its two joints differ. In a graph, a joint follows at most one other, and
    couplings form no loop, even where they agree. Chains are fine: a follower may lead other joints.
@@ -44,6 +44,11 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
    takes a negative `gear·u`. A fixed tendon's spring and drive act both ways.
 5. A spatial tendon whose `stiffness` isn't 0 needs a `rest_length`. A fixed tendon's `rest_length` is 0 when unset.
 6. In a `route`, each wrap has a site just before it and one just after.
+7. A slider-crank's pin is a point, not a body. Of the two points on the slider site's z axis that are `rod_length`
+   from the crank site, it is the one with the lower z. `x` is its z in the slider site's frame, and positive force
+   pushes it along +z. The rod only passes on the drive's force: it doesn't constrain the bodies. Where the rod can't
+   reach the axis, the pin's position is up to the simulator.
+8. A slider-crank's `rod_length` is more than 0.
 <!-- wiki -->
 
 ## Relates To

@@ -75,7 +75,8 @@ doesn't hold, so each of those is reported as a default: how far off it starts, 
 in its chain that match. They are the ones closest to the chain's first leader at 0 that keep every joint within its
 limits; if there are none, the report says so. The task sets them.
 
-MJCF also writes tendons; VSim and URDF drop and report them. Every converter today drops and reports: slider-cranks; compliance, on rigid edges too; a non-zero `initial` (the file
+MJCF also writes tendons and slider-cranks; VSim and URDF drop and report them. Every converter today drops and
+reports: compliance, on rigid edges too; a non-zero `initial` (the file
 starts every joint at 0); adhesion and site-transmission drives; and collisions §9.1 asks for that the output can't
 make, because the two nodes share a link or their links never collide. Nodes that can't move relative to each other
 count only across an edge with `collide: true`. On each collision shape it writes, it reports as a default every
@@ -161,6 +162,9 @@ What this is → [[MJCF converter]]
     `gear`. A site-transmission drive is dropped and reported.
 15. MuJoCo ignores a range whose ends are equal (a limit, an `action_range`, or an `effort` of 0). The lower end is
     moved down by 1e-9 (times its size, if over 1) so that it applies.
+16. A slider-crank is only an actuator, with `cranksite`, `slidersite` and `cranklength`. Its two sites are always
+    written. Its drive is written as in 14, with force limits of ±`effort` when set. Where the rod can't reach,
+    MuJoCo puts the pin level with the crank.
 
 ### 11.7 URDF
 <!-- wiki -->

@@ -17,8 +17,8 @@ A site is a frame (`xyz` and `rpy` or `quat` inline) plus, optionally:
 - **`sensor`**: what it measures. See [[Sensors]].
 - **`wrap`**: a sphere or cylinder a spatial tendon wraps around. See [[Tendons]].
 
-Sites are also where tendon routes pass (`{"site": "base.anchor0"}`), where a slider-crank's ends sit, and where a
-site-transmission drive pushes.
+Sites are also where tendon routes pass (`{"site": "base.anchor0"}`), where a slider-crank's crank and rail
+are, and where a site-transmission drive pushes.
 
 ## Rules
 - Site ids are unique within the node type.
@@ -26,7 +26,7 @@ site-transmission drive pushes.
 
 ## In simulators
 Sites with a sensor the converter supports are written, named `<node>.<site>`. MJCF also writes the sites a tendon
-runs through, and each wrap it uses as the geom `<node>.<site>.wrap`, which doesn't collide. See [[Output names]].
+runs through, a slider-crank's two sites, and each wrap it uses as the geom `<node>.<site>.wrap`, which doesn't collide. See [[Output names]].
 
 ## Reference
 - [[Reference/04 Node types#6.2 Sites **E**|§6.2 Sites]]
@@ -35,4 +35,5 @@ runs through, and each wrap it uses as the geom `<node>.<site>.wrap`, which does
 - [[Concepts/Space/Node types/index|Node types]]: parent
 - [[Sensors]]: what a site measures
 - [[Tendons]]: routes and wraps
+- [[Slider cranks]]: the crank and the rail
 - [[Drives]]: site transmissions

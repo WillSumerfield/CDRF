@@ -23,17 +23,18 @@ and the graph binds one per finger: `"c0": {"type": "curl", "members": {"a": "e0
 - **Referring inside.** Sites are `role.site`; joints are `{"member": role, "index": k}` (index default 0).
   Expressions read `<role>.<feature>`.
 - **Kinds.** [[Couplings]], fixed and spatial [[Tendons]], and [[Slider cranks]].
-- **Drives.** A tendon or slider-crank may carry its own `drive`, acting on its length or the slider. A coupling has
+- **Drives.** A tendon may carry its own `drive`, and a slider-crank must, acting on its length or on the pin. A coupling has
   none: its joints keep their own.
 
 ## Rules
 - In a graph, every member must exist and match its role, and every site, joint index and drive named must exist.
 - A joint follows at most one other, without loops: see [[Couplings]].
 - Cords with stiffness need a rest length, and wraps need a site on each side: see [[Tendons]].
+- A slider-crank's rod length is more than 0: see [[Slider cranks]].
 
 ## In simulators
-Every converter writes [[Couplings]]. MJCF also writes [[Tendons]]; VSim and URDF report them. None
-writes slider-cranks yet, though MJCF can hold them. VSim holds tendons only through its API, which the [[Sidecar]]'s `applied` is meant to carry.
+Every converter writes [[Couplings]]. MJCF also writes [[Tendons]] and [[Slider cranks]]; VSim and URDF report
+them. VSim holds tendons only through its API, which the [[Sidecar]]'s `applied` is meant to carry.
 
 ## Reference
 - [[Reference/06 Hyperedge types|§8 Hyperedge types]]
@@ -41,7 +42,7 @@ writes slider-cranks yet, though MJCF can hold them. VSim holds tendons only thr
 ## Contains
 - [[Couplings]]: one joint following another
 - [[Tendons]]: fixed and spatial cords
-- [[Slider cranks]]: rods between two sites
+- [[Slider cranks]]: a drive that pushes through a rod
 
 ## Relates To
 - [[Concepts/Space/index|Space]]: parent
