@@ -43,7 +43,7 @@ class MJCFBody:
     - `links`: body → its node ids, head first.
     - `joints`: joint name → its body, anchor joints included.
     - `drivers`: joint name → `(node id, drive name)` of the drive turning it.
-    - `gears`: joint name → its motor's gear.
+    - `gears`: joint name → its actuator's gear: 1 for a position or velocity drive.
     - `sensors`: sensor name → `(body, site name)`; an imu or frame site gives two (`.acc`/`.gyro`, `.pos`/`.quat`).
     - `assets`: path in the file → the mesh file it is copied from on `save`.
     - `sidecar`: SPEC §11.4.
@@ -88,19 +88,35 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     separate_visuals = any(n.body is not None and n.body.visual is not n.body.collision and n.body.visual
                            for n in r.nodes.values())
 
-    def motor(j: RJoint) -> None:
+    def actuator(j: RJoint) -> None:
         if j.driver is None:
             return
         d = r.nodes[j.driver[0]].drives[j.driver[1]]
         where = f"joints/{j.name}"
-        if d.control != "torque":
-            out.note(where, f"a {d.control} drive; the MJCF converter writes torque motors only", "dropped")
+        servo, gains = d.control in ("position", "velocity"), d.gains or {}
+        if not servo and d.control != "torque":
+            out.note(where, f"a {d.control} drive; the MJCF converter doesn't write it", "dropped")
+            return
+        if servo and "kp" not in gains:
+            out.note(where, f"a {d.control} drive without kp", "dropped")
             return
         if d.time_constant:
             out.note(where, "drive time_constant", "dropped")
+        if servo:  # the action is the target; MuJoCo's gear would scale the measured position or speed too
+            if d.gear != 1:
+                out.note(where, f"gear; a {d.control} drive's action is its target", "dropped")
+            for k in ("ki",) if d.control == "position" else ("kd", "ki"):
+                if gains.get(k):
+                    out.note(where, f"{k}; MuJoCo's {d.control} actuator has none", "dropped")
+        if d.control == "position":
+            tag, attrs = "position", f'kp="{f(gains["kp"])}" kv="{f(gains.get("kd", 0.0))}"'
+        elif d.control == "velocity":
+            tag, attrs = "velocity", f'kv="{f(gains["kp"])}"'
+        else:
+            tag, attrs = "motor", f'gear="{f(d.gear)}"'
         rng = "" if d.action_range is None else f' ctrlrange="{v(d.action_range)}"'
-        actuator_xml.append(f'    <motor name="{j.name}" joint="{j.name}" gear="{f(d.gear)}"{rng}/>')
-        drivers[j.name], gears[j.name] = j.driver, d.gear
+        actuator_xml.append(f'    <{tag} name="{j.name}" joint="{j.name}" {attrs}{rng}/>')
+        drivers[j.name], gears[j.name] = j.driver, 1.0 if servo else d.gear
 
     def joint(j: RJoint, body: str, pos, axis, ind: str) -> str:
         where = f"joints/{j.name}"
@@ -123,7 +139,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
             if d.velocity is not None:
                 out.note(where, "a velocity limit; MuJoCo has none", "dropped")
         joints[j.name] = body
-        motor(j)
+        actuator(j)
         return f'{ind}<joint {" ".join(attrs)}/>'
 
     def shape(tag: str, s: RShape, T: Tf, where: str) -> Optional[str]:

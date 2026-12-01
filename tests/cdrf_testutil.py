@@ -96,3 +96,33 @@ def coupled(couplings, joints=({}, {}), serial: bool = False, **drive):
         "edges": {f"e{i}": {"type": f"j{i}", "parent": "base", "parent_port": f"s{i}", "child": f"l{i}"}
                   for i in range(len(edges))},
         "hyperedges": {f"h{k}": {"type": f"H{k}", "members": roles} for k in range(len(couplings))}})
+
+
+def step(conv, doc, torque=(), start=(), ctrl=(), seconds=0.4, coast=0.0):
+    """Step `doc` in MuJoCo without gravity. Returns each joint's position and the fastest any joint moved.
+
+    - `torque`, `start`: joint name → the torque (or force) held on it, its first position.
+    - `ctrl`: actuator name → the control held on it.
+    - `coast`: seconds to step on afterwards without `torque`. URDF holds no stiffness for a coupling, and MuJoCo's
+      default one lags while a torque acts.
+    """
+    import mujoco
+    m = mujoco.MjModel.from_xml_string(conv.convert(doc).xml)
+    m.opt.gravity[:] = 0
+    m.opt.timestep = 0.001
+    d = mujoco.MjData(m)
+    names = [m.joint(i).name for i in range(m.njnt)]
+    for n, q in dict(start).items():
+        d.joint(n).qpos[0] = q
+    for n, t in dict(torque).items():
+        d.joint(n).qfrc_applied[0] = t
+    for n, c in dict(ctrl).items():
+        d.actuator(n).ctrl[0] = c
+    fastest = 0.0
+    for i in range(round((seconds + coast) / m.opt.timestep)):
+        if i == round(seconds / m.opt.timestep):
+            d.qfrc_applied[:] = 0
+        mujoco.mj_step(m, d)
+        fastest = max(fastest, abs(d.qvel).max())
+    assert not any(w.number for w in d.warning)
+    return {n: d.joint(n).qpos[0] for n in names}, fastest
