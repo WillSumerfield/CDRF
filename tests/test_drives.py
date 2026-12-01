@@ -199,7 +199,7 @@ def test_vsim_and_urdf_drop_and_report_servos(conv, drive):
 def test_the_gripper_drives_its_anchor_joints():
     b = mjcf.convert(cdrf.read(ROOT / "examples" / "gripper.cdrf"))
     assert b.drivers == {"palm.anchor/0": ("palm", "slide"), "palm.anchor/1": ("palm", "yaw")}
-    assert mujoco.MjModel.from_xml_string(b.xml).nu == 2
+    assert mujoco.MjModel.from_xml_string(b.xml).nu == 3  # and the flexor's
 
 
 def test_the_gripper_reaches_its_targets_with_mujocos_defaults():

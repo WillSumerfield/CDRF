@@ -106,10 +106,13 @@ class Tree:
         return (self.pose[e.parent] * r.nodes[e.parent].ports[e.parent_port]).R
 
 
-def tree(r: Resolved, target: str, out: Out) -> Tree:
+def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("coupling",)) -> Tree:
     """Lay `r` out as links, refusing what no tree converter builds: several components, a cycle, an anchored node
-    besides the base, a jointed edge entered from its child. What none of them writes (tendons, slider-cranks,
-    compliance, joint start positions, drives that act on their own node) is reported dropped."""
+    besides the base, a jointed edge entered from its child. What none of them writes (compliance, joint
+    start positions, drives that act on their own node) is reported dropped.
+
+    - `writes`: the kinds of hyperedge this converter writes; the others are reported dropped.
+    """
     lay = r.layout()
     if len(lay.bases) > 1:
         out.refuse("graph", f"{target} builds one connected body; this graph has {len(lay.bases)}")
@@ -119,7 +122,7 @@ def tree(r: Resolved, target: str, out: Out) -> Tree:
         if n.anchor is not None and n.id != lay.base:
             out.refuse(f"nodes/{n.id}", f"only the base ({lay.base}) may be anchored in {target}")
     for h in r.hyperedges.values():
-        if h.kind != "coupling":
+        if h.kind not in writes:
             out.note(f"hyperedges/{h.id}", f"{h.kind} is not written by the {target} converter", "dropped")
     for n in r.nodes.values():
         for d in n.drives.values():

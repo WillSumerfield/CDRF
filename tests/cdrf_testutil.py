@@ -62,13 +62,14 @@ def gripper() -> dict:
     return json.loads((ROOT / "examples" / "gripper.cdrf").read_text())
 
 
-def coupled(couplings, joints=({}, {}), serial: bool = False, **drive):
+def coupled(couplings, joints=({}, {}), serial: bool = False, fixed: dict = None, **drive):
     """A welded base with joints side by side (a joint moves no other except through a coupling), no shapes touching.
 
     - `couplings`: `(leader, follower, ratio, offset)` each, joints by index; hyperedge `h<i>`.
     - `joints`: each joint's fields (`None` leaves one out), over a passive revolute one with limits ±3 and 0.01
       armature and damping. Joint `i` is `e<i>/0`.
     - `serial`: put the joints in series on one edge instead: joint `i` is `e0/<i>`.
+    - `fixed`: a fixed tendon `t`: its fields, with `coefs` a list of `(joint, coef)` in place of `joints`.
     - `drive`: the links' torque drive `main`'s fields, for joints with `driver: "child"`.
     """
     full = [{k: x for k, x in {"type": "revolute", "axis": [0, 1, 0], "driver": "none", "limit": [-3, 3],
@@ -91,11 +92,18 @@ def coupled(couplings, joints=({}, {}), serial: bool = False, **drive):
                                       "ratio": ratio, "offset": offset}
                             for k, (a, b, ratio, offset) in enumerate(couplings)}}
     roles = {f"r{i}": f"e{i}" for i in range(len(edges))}
+    hyperedges = {f"h{k}": {"type": f"H{k}", "members": roles} for k in range(len(couplings))}
+    if fixed is not None:
+        fixed = dict(fixed)
+        coefs = fixed.pop("coefs")
+        space["hyperedge_types"]["T"] = {"kind": "fixed_tendon", "members": members, **fixed,
+                                         "joints": [{**at(i), "coef": c} for i, c in coefs]}
+        hyperedges["t"] = {"type": "T", "members": roles}
     return make(space, {
         "nodes": {"base": {"type": "Base"}, **{f"l{i}": {"type": "Link"} for i in range(len(edges))}},
         "edges": {f"e{i}": {"type": f"j{i}", "parent": "base", "parent_port": f"s{i}", "child": f"l{i}"}
                   for i in range(len(edges))},
-        "hyperedges": {f"h{k}": {"type": f"H{k}", "members": roles} for k in range(len(couplings))}})
+        "hyperedges": hyperedges})
 
 
 def step(conv, doc, torque=(), start=(), ctrl=(), seconds=0.4, coast=0.0):

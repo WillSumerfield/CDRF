@@ -21,11 +21,12 @@ from typing import Optional, Union
 from .. import inertia as M
 from ..frames import Tf
 from ..model import Document, VERSION
-from ..resolve import Resolved, RJoint, RNode, RShape, resolve
+from ..resolve import RDrive, Resolved, RHyperedge, RJoint, RNode, RShape, resolve
 from ._common import (Out, axis_in_base, contact_defaults, f, followers, lost_collisions, mesh_path, sidecar,
                       stage, tree, v)
 
 TARGET = "mjcf"
+UNLIMITED = 3.4e38
 _FRICTION = {"sliding": 1.0, "torsional": 0.005, "rolling": 0.0001}  # MuJoCo's defaults
 _COUPLING = 'solref="0.004 1" solimp="0.999 0.999 0.001"'  # MuJoCo's defaults let the ratio drift under load
 _SENSORS = {"touch": ["touch"], "force": ["force"], "torque": ["torque"], "imu": ["accelerometer", "gyro"],
@@ -43,7 +44,7 @@ class MJCFBody:
     - `links`: body → its node ids, head first.
     - `joints`: joint name → its body, anchor joints included.
     - `drivers`: joint name → `(node id, drive name)` of the drive turning it.
-    - `gears`: joint name → its actuator's gear: 1 for a position or velocity drive.
+    - `gears`: joint or tendon name → its actuator's gear: 1 for a position or velocity drive.
     - `sensors`: sensor name → `(body, site name)`; an imu or frame site gives two (`.acc`/`.gyro`, `.pos`/`.quat`).
     - `assets`: path in the file → the mesh file it is copied from on `save`.
     - `sidecar`: SPEC §11.4.
@@ -83,28 +84,30 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     if isinstance(r, Document):
         r = resolve(r)
     out = Out(strict)
-    t = tree(r, "MJCF", out)
+    t = tree(r, "MJCF", out, ("coupling", "fixed_tendon", "spatial_tendon"))
     led = followers(r, out)
     base = r.nodes[t.base]
     meshes: dict[tuple, str] = {}  # (path, scale) → asset name
     assets: dict[str, Path] = {}
-    asset_xml, actuator_xml, sensor_xml = [], [], []
+    asset_xml, tendon_xml, actuator_xml, sensor_xml = [], [], [], []
+    routed = {(step, n, s) for h in r.hyperedges.values() for step, n, s in h.route}  # what tendons run through
     joints, drivers, gears, sensors = {}, {}, {}, {}
     separate_visuals = any(n.body is not None and n.body.visual is not n.body.collision and n.body.visual
                            for n in r.nodes.values())
 
-    def actuator(j: RJoint) -> None:
-        if j.driver is None:
-            return
-        d = r.nodes[j.driver[0]].drives[j.driver[1]]
-        where = f"joints/{j.name}"
+    def actuator(d: RDrive, name: str, target: str, where: str, force: Optional[tuple] = None) -> bool:
+        """Write drive `d` as actuator `name`; whether it was written.
+
+        - `target`: the XML attribute naming what it acts on.
+        - `force`: the least and greatest force it may put on that; `None` when the joint holds its limits.
+        """
         servo, gains = d.control in ("position", "velocity"), d.gains or {}
         if not servo and d.control != "torque":
             out.note(where, f"a {d.control} drive; the MJCF converter doesn't write it", "dropped")
-            return
+            return False
         if servo and "kp" not in gains:
             out.note(where, f"a {d.control} drive without kp", "dropped")
-            return
+            return False
         if d.time_constant:
             out.note(where, "drive time_constant", "dropped")
         if servo:  # the action is the target; MuJoCo's gear would scale the measured position or speed too
@@ -119,9 +122,44 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
             tag, attrs = "velocity", f'kv="{f(gains["kp"])}"'
         else:
             tag, attrs = "motor", f'gear="{f(d.gear)}"'
+        gear = 1.0 if servo else d.gear
+        if force is not None and gear:  # MuJoCo limits the force before its gear scales it
+            attrs += f' forcerange="{_range(*sorted(x / gear for x in force))}"'
         rng = "" if d.action_range is None else f' ctrlrange="{_range(*d.action_range)}"'
-        actuator_xml.append(f'    <{tag} name="{j.name}" joint="{j.name}" {attrs}{rng}/>')
-        drivers[j.name], gears[j.name] = j.driver, 1.0 if servo else d.gear
+        actuator_xml.append(f'    <{tag} name="{name}" {target} {attrs}{rng}/>')
+        gears[name] = gear
+        return True
+
+    def tendon(h: RHyperedge) -> None:
+        where, spatial = f"hyperedges/{h.id}", h.kind == "spatial_tendon"
+        attrs = [f'name="{h.id}"']
+        if h.stiffness:  # a cord only pulls: no force up to its rest length
+            rest = h.rest_length or 0.0
+            attrs.append(f'stiffness="{f(h.stiffness)}" springlength="{v((0.0, rest) if spatial else (rest,))}"')
+        if h.damping:
+            attrs.append(f'damping="{f(h.damping)}"')
+        if h.limit is not None:
+            attrs.append(f'range="{_range(*h.limit)}"')
+        if spatial:
+            path = [f'<geom geom="{n}.{s}.wrap"/>' if step == "wrap" else f'<site site="{n}.{s}"/>'
+                    for step, n, s in h.route]
+        else:
+            coefs: dict[str, float] = {}
+            for e, k, coef in h.joints:
+                coefs[f"{e}/{k}"] = coefs.get(f"{e}/{k}", 0.0) + coef
+            path = [f'<joint joint="{n}" coef="{f(coef)}"/>' for n, coef in coefs.items()]
+        tag = "spatial" if spatial else "fixed"
+        tendon_xml.extend([f'    <{tag} {" ".join(attrs)}>', *(f"      {p}" for p in path), f"    </{tag}>"])
+        d = h.drive
+        if d is None:
+            return
+        if d.transmission != "joint":
+            out.note(where, "a site-transmission drive", "dropped")
+            return
+        pull = UNLIMITED if d.effort is None else d.effort
+        force = (-pull, 0.0) if spatial else None if d.effort is None else (-pull, pull)
+        if actuator(d, h.id, f'tendon="{h.id}"', where, force) and d.velocity is not None:
+            out.note(where, "a velocity limit; MuJoCo has none", "dropped")
 
     def joint(j: RJoint, body: str, pos, axis, ind: str) -> str:
         where = f"joints/{j.name}"
@@ -143,8 +181,9 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
                 attrs.append(f'actuatorfrcrange="{_range(-d.effort, d.effort)}"')
             if d.velocity is not None:
                 out.note(where, "a velocity limit; MuJoCo has none", "dropped")
+            if actuator(d, j.name, f'joint="{j.name}"', where):
+                drivers[j.name] = j.driver
         joints[j.name] = body
-        actuator(j)
         return f'{ind}<joint {" ".join(attrs)}/>'
 
     def shape(tag: str, s: RShape, T: Tf, where: str) -> Optional[str]:
@@ -250,15 +289,25 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
                         lines.append(f'{inner}<geom name="{m}.visual{i}" {g}/>')
         for m, T in members:
             for sid, site in r.nodes[m].sites.items():
-                if site.sensor is None:
-                    continue
-                name, where, kind = f"{m}.{sid}", f"nodes/{m}/sites/{sid}", site.sensor["kind"]
-                if kind not in _SENSORS:
+                name, where, F = f"{m}.{sid}", f"nodes/{m}/sites/{sid}", T * site.frame
+                at = f'pos="{v(F.p)}" quat="{_wxyz(F.R)}"'
+                if ("wrap", m, sid) in routed:
+                    kind, d = site.wrap
+                    size = f(d["radius"])
+                    if kind == "cylinder":
+                        size += f' {f(d["length"] / 2)}'
+                        out.note(where, "a wrap cylinder's length; MuJoCo's has no ends", "dropped")
+                    lines.append(f'{inner}<geom name="{name}.wrap" class="visual" type="{kind}" size="{size}" {at}/>')
+                kind = site.sensor["kind"] if site.sensor is not None else None
+                if kind is not None and kind not in _SENSORS:
                     out.note(where, f"a {kind} sensor", "dropped")
+                    kind = None
+                if kind is None:
+                    if ("site", m, sid) in routed:
+                        lines.append(f'{inner}<site name="{name}" {at}/>')
                     continue
-                F = T * site.frame
                 size = r.nodes[m].features.get("mujoco:touch_radius") or _reach(r, t, ln, F.p)
-                lines.append(f'{inner}<site name="{name}" pos="{v(F.p)}" quat="{_wxyz(F.R)}" size="{f(size)}"/>')
+                lines.append(f'{inner}<site name="{name}" {at} size="{f(size)}"/>')
                 if site.sensor["noise"]:
                     out.note(where, "sensor noise; MuJoCo stores it but does not apply it", "dropped")
                 tags = _SENSORS[kind]
@@ -301,6 +350,9 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
 
     opened = [0]
     world = body_xml(t.base, 2)
+    for h in r.hyperedges.values():
+        if h.kind in ("fixed_tendon", "spatial_tendon"):
+            tendon(h)
 
     welded = base.anchor is not None and not base.anchor.joints
 
@@ -340,6 +392,8 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     parts += ["  <worldbody>", *world, "  </worldbody>"]
     if exclude:
         parts += ["  <contact>", *(f'    <exclude body1="{a}" body2="{b}"/>' for a, b in exclude), "  </contact>"]
+    if tendon_xml:
+        parts += ["  <tendon>", *tendon_xml, "  </tendon>"]
     if led:
         parts.append("  <equality>")
         for b, (a, h) in led.items():

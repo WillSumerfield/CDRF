@@ -778,6 +778,9 @@ class Resolver:
                 n = nodes.get(got[0])
                 if n is not None and got[1] in n.sites and n.sites[got[1]].wrap is None:
                     ev.fail(("route", k), f"{ref!r} has no wrap surface")
+            if step.wrap is not None and not (0 < k < len(ht.route) - 1 and ht.route[k - 1].site
+                                              and ht.route[k + 1].site):
+                ev.fail(("route", k), f"wrap {ref!r} needs a site just before and just after it")
             h.route.append(("site" if step.site else "wrap", *(got or (None, None))))
         h.crank = None if ht.crank is None else site(ht.crank, ("crank",))
         h.slider = None if ht.slider is None else site(ht.slider, ("slider",))
@@ -788,6 +791,8 @@ class Resolver:
         h.offset = ev.num(ht.offset, ("offset",), 0.0)
         for k in ("rod_length", "rest_length", "stiffness", "damping"):
             setattr(h, k, ev.num(getattr(ht, k), (k,), nonneg=True))
+        if ht.kind == "spatial_tendon" and h.stiffness and h.rest_length is None:
+            ev.fail(("stiffness",), "a spatial tendon with stiffness needs a rest_length", "math")
         h.limit = ev.limit(ht.limit, ("limit",), False)
         h.drive = None if ht.drive is None else self.drive(ev, ht.drive, ("drive",), "main")
         return h

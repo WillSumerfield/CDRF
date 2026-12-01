@@ -213,11 +213,11 @@ def test_strict_allows_a_coupling_and_its_offset(conv):
 
 
 @ALL
-def test_the_gripper_writes_its_couplings_and_drops_its_tendon(conv):
+def test_the_gripper_writes_its_couplings(conv):
     b = conv.convert(cdrf.read(ROOT / "examples" / "gripper.cdrf"))
     dropped = [x["element"] for x in b.sidecar["report"]
                if x["action"] == "dropped" and x["element"].startswith("hyperedges/")]
-    assert dropped == ["hyperedges/t0"]
+    assert dropped == ([] if conv is mjcf else ["hyperedges/t0"])
     root = ET.fromstring(b.xml)
     if conv is mjcf:
         pairs = [(e.get("joint1"), e.get("joint2")) for e in root.findall("equality/joint")]
