@@ -55,4 +55,4 @@ emulates it and reports that; or drops it and reports that.
 
 ## Relates To
 - [[Pipeline/index|Pipeline]]: parent
-- [[One-way conversion]]: why nothing reads back
+- [[One-way conversion]]: why runs never read back

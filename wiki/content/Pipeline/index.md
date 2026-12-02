@@ -24,7 +24,7 @@ walker.cdrf ──read──▶ Document ──resolve──▶ Resolved ──l
 - **[[Space hash]].** Alongside: how a space's identity is computed, so a graph can name exactly the space it
   came from.
 
-Conversion is one way: nothing reads a simulator file back into CDRF. See [[One-way conversion]].
+Conversion is one way at runtime: an importer starts a CDRF file once, and no run reads a simulator file. See [[One-way conversion]].
 
 ## Contains
 - [[Resolve]]: a graph to numbers
