@@ -39,8 +39,9 @@ class RShape:
       `convex` and `scale` (per axis of the mesh's own frame, the body scale carried into it).
     - `frame`: the shape frame (a mesh's position already scaled by the body scale).
     - Collision shapes: `material` (qualified name), `density`, `friction` (`static dynamic torsional rolling`),
-      `restitution`, `contact` (`stiffness damping`), `group` (qualified, or `default`). Missing fields are `None`:
-      the converter's default.
+      `restitution`, `contact` (`stiffness damping`), `margin`, `mujoco` and `vsim` (their set fields; SPEC §7.1),
+      `group` (qualified, or `default`). Missing fields are `None` (`mujoco`, `vsim`: empty): the converter's
+      default.
     - Visual shapes: `color`, `texture`.
     """
     kind: str
@@ -51,6 +52,9 @@ class RShape:
     friction: Optional[dict] = None
     restitution: Optional[float] = None
     contact: Optional[dict] = None
+    margin: Optional[float] = None
+    mujoco: dict = field(default_factory=dict)
+    vsim: dict = field(default_factory=dict)
     group: str = "default"
     color: Optional[tuple] = None
     texture: Optional[str] = None
@@ -121,6 +125,7 @@ class RJoint:
     - `limit`: `(lo, hi)`; a cone half-angle for spherical; `None` for continuous.
     - `dynamics`: all five fields, missing ones 0.
     - `initial`: the start position, or `None`.
+    - `mujoco`: its MuJoCo-only settings (SPEC §7.3), the space's `settings.mujoco.joint` under its own.
     """
     name: str
     type: str
@@ -130,6 +135,7 @@ class RJoint:
     limit: Any = None
     dynamics: dict = field(default_factory=dict)
     initial: Any = None
+    mujoco: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -233,6 +239,8 @@ class Resolved:
     - `nodes`, `edges`, `hyperedges`: in graph order.
     - `collision`: the collision rules.
     - `torso`: the node the graph names as its torso, or `None`.
+    - `settings`: the space's scene-wide settings (SPEC §7.3): `integrator` (or `None`) and `coupling` (its set
+      `solref`, `solimp`).
     """
     space: tuple[str, str]
     parameters: dict
@@ -242,6 +250,7 @@ class Resolved:
     hyperedges: dict[str, RHyperedge]
     collision: RCollision
     torso: Optional[str] = None
+    settings: dict = field(default_factory=dict)
 
     def layout(self):
         """The tree layout of SPEC §11.2 (`layout.Layout`)."""
@@ -449,6 +458,19 @@ class Resolver:
     def __init__(self, reg: Registry, params: dict, rep: Report):
         self.reg, self.params, self.rep = reg, params, rep
         self._materials: dict[str, dict] = {}
+        st = reg.root.space.settings
+        mj = st.mujoco if st is not None else None
+        self.default_material: Optional[str] = None
+        if st is not None and st.material is not None:
+            self.default_material = reg.root.q(st.material)
+            if self.default_material not in reg.materials:
+                rep.add(pointer("space", "settings", "material"), f"unknown material {st.material!r}")
+                self.default_material = None
+        self.joint_mujoco = {k: (tuple(v) if isinstance(v, list) else v)
+                             for k, v in vars(mj.joint).items() if v is not None} if mj and mj.joint else {}
+        self.settings = {"integrator": mj.integrator if mj else None,
+                         "coupling": {k: tuple(v) for k, v in vars(mj.coupling).items() if v is not None}
+                         if mj and mj.coupling else {}}
 
     def where(self, ctx: Ctx, *parts) -> str:
         return ctx.where + pointer(*parts)
@@ -462,6 +484,9 @@ class Resolver:
                 "friction": ev.obj(mat.friction, ("friction",), nonneg=("static", "dynamic", "torsional", "rolling")),
                 "restitution": ev.restitution(mat.restitution, ("restitution",)),
                 "contact": ev.obj(mat.contact, ("contact",), nonneg=("stiffness", "damping")),
+                "margin": ev.num(mat.margin, ("margin",), nonneg=True),
+                "mujoco": ev.obj(mat.mujoco, ("mujoco",)) or {},
+                "vsim": ev.obj(mat.vsim, ("vsim",), nonneg=("roughness",)) or {},
                 "elastic": ev.obj(mat.elastic, ("elastic",), nonneg=("youngs_modulus", "damping"))}
             el = self._materials[qual]["elastic"]
             if el is not None and not -1 < el.get("poisson_ratio", 0) < 0.5:
@@ -523,7 +548,8 @@ class Resolver:
         init = initial if initial is not None else (
             None if j.initial is None else ev.vec(j.initial, 0, (*path, "initial")) if isinstance(j.initial, list)
             else ev.num(j.initial, (*path, "initial")))
-        return RJoint(name, t, driver, axis, axes, lim, dyn, init)
+        mj = {**self.joint_mujoco, **(ev.obj(j.mujoco, (*path, "mujoco")) or {})}
+        return RJoint(name, t, driver, axis, axes, lim, dyn, init, mj)
 
     def driver(self, ev: _Ev, spec: str, path, roles: dict[str, RNode]) -> tuple[Optional[RDrive], Optional[tuple]]:
         """Resolve a joint's `driver` (`role`, `role.drive` or `none`) against the nodes playing `roles`."""
@@ -580,6 +606,8 @@ class Resolver:
                     ev.fail((*path, "material"), f"unknown material {s.material!r}")
                 else:
                     mat, r.material = self.material(q), q
+            elif self.default_material is not None:
+                mat, r.material = self.material(self.default_material), self.default_material
             r.density = ev.num(s.density, (*path, "density"), nonneg=True) if s.density is not None else (
                 mat or {}).get("density")
             r.friction = ev.obj(s.friction, (*path, "friction")) if s.friction is not None else (mat or {}).get(
@@ -587,6 +615,10 @@ class Resolver:
             r.restitution = ev.restitution(s.restitution, (*path, "restitution")) if s.restitution is not None else (
                 mat or {}).get("restitution")
             r.contact = ev.obj(s.contact, (*path, "contact")) if s.contact is not None else (mat or {}).get("contact")
+            r.margin = ev.num(s.margin, (*path, "margin"), nonneg=True) if s.margin is not None else (
+                mat or {}).get("margin")
+            r.mujoco = {**(mat or {}).get("mujoco", {}), **(ev.obj(s.mujoco, (*path, "mujoco")) or {})}
+            r.vsim = {**(mat or {}).get("vsim", {}), **(ev.obj(s.vsim, (*path, "vsim"), nonneg=("roughness",)) or {})}
             if s.group is not None:
                 r.group = ctx.q(s.group)
                 if r.group not in self.reg.collision_groups:
@@ -1047,7 +1079,7 @@ def _resolve(doc: Document, search: Iterable = (), check_space: bool = True) -> 
         return None, rep.problems
     materials = {q: R.material(q) for q in reg.materials}
     return Resolved((reg.root.space.name, reg.hash), params, materials, nodes, edges, hyper,
-                    RCollision(groups, excluded), g.torso), []
+                    RCollision(groups, excluded), g.torso, R.settings), []
 
 
 def resolve(doc: Document, search: Iterable = (), check_space: bool = True) -> Resolved:

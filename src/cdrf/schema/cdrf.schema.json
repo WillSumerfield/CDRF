@@ -716,6 +716,9 @@
         },
         "initial": {
           "$ref": "#/$defs/joint_initial"
+        },
+        "mujoco": {
+          "$ref": "#/$defs/mujoco_joint"
         }
       },
       "$ref": "#/$defs/joint_rules"
@@ -749,6 +752,9 @@
         },
         "initial": {
           "$ref": "#/$defs/joint_initial"
+        },
+        "mujoco": {
+          "$ref": "#/$defs/mujoco_joint"
         }
       },
       "$ref": "#/$defs/joint_rules"
@@ -997,6 +1003,15 @@
         "contact": {
           "$ref": "#/$defs/contact_contact"
         },
+        "margin": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "mujoco": {
+          "$ref": "#/$defs/mujoco_contact"
+        },
+        "vsim": {
+          "$ref": "#/$defs/vsim_contact"
+        },
         "elastic": {
           "type": "object",
           "additionalProperties": false,
@@ -1091,6 +1106,15 @@
         },
         "contact": {
           "$ref": "#/$defs/contact_contact"
+        },
+        "margin": {
+          "$ref": "#/$defs/nonneg"
+        },
+        "mujoco": {
+          "$ref": "#/$defs/mujoco_contact"
+        },
+        "vsim": {
+          "$ref": "#/$defs/vsim_contact"
         },
         "group": {
           "$ref": "#/$defs/ident"
@@ -1922,6 +1946,9 @@
             "$ref": "#/$defs/material"
           }
         },
+        "settings": {
+          "$ref": "#/$defs/settings"
+        },
         "node_types": {
           "type": "object",
           "propertyNames": {
@@ -2354,6 +2381,118 @@
     },
     "tendon_limit": {
       "$ref": "#/$defs/range"
+    },
+    "mujoco_contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "condim": {
+          "enum": [
+            1,
+            3,
+            4,
+            6
+          ]
+        },
+        "solimp": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 5
+        },
+        "solref": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "priority": {
+          "type": "integer"
+        }
+      }
+    },
+    "vsim_contact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "roughness": {
+          "$ref": "#/$defs/nonneg"
+        }
+      }
+    },
+    "mujoco_joint": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "solreflimit": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "solimplimit": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 5
+        }
+      }
+    },
+    "settings": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "material": {
+          "$ref": "#/$defs/type_ref"
+        },
+        "mujoco": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "integrator": {
+              "enum": [
+                "Euler",
+                "RK4",
+                "implicit",
+                "implicitfast"
+              ]
+            },
+            "joint": {
+              "$ref": "#/$defs/mujoco_joint"
+            },
+            "coupling": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "solref": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "solimp": {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 3,
+                  "maxItems": 5
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

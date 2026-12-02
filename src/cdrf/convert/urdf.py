@@ -243,6 +243,9 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> URDFBody:
                     out.note(where, "restitution; Gazebo's URDF tags have none", "dropped")
                 if s.group != "default":
                     out.note(where, f"collision group {s.group}", "dropped")
+                for k in ("margin", *(f"mujoco.{x}" for x in s.mujoco), *(f"vsim.{x}" for x in s.vsim)):
+                    if k != "margin" or s.margin is not None:
+                        out.note(where, f"{k}; URDF has no such setting", "dropped")
         link_xml.append(f'  <link name="{ln}">\n' + "\n".join(body) + "\n  </link>")
         gz = ["    <selfCollide>true</selfCollide>"]
         contact = {}
@@ -321,6 +324,12 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> URDFBody:
             continue
         out.note(f"collision/{a}-{b}", "a collision exclusion between non-adjacent links", "dropped")
     lost_collisions(r, t, lambda a, b: frozenset((a, b)) in adjacent, out)
+    for j in (j for e in r.edges.values() for j in e.joints):
+        for k in j.mujoco:
+            out.note(f"joints/{j.name}", f"mujoco.{k}; URDF has no such setting", "dropped")
+    for k, x in r.settings.items():
+        if x:
+            out.note(f"settings/mujoco/{k}", f"mujoco.{k}; URDF has no such setting", "dropped")
     out.check()
 
     parts = [f'<robot name="{base.id}">',

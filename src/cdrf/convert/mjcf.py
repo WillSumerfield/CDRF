@@ -28,7 +28,7 @@ from ._common import (Out, axis_in_base, contact_defaults, f, followers, lost_co
 TARGET = "mjcf"
 UNLIMITED = 3.4e38
 _FRICTION = {"sliding": 1.0, "torsional": 0.005, "rolling": 0.0001}  # MuJoCo's defaults
-_COUPLING = 'solref="0.004 1" solimp="0.999 0.999 0.001"'  # MuJoCo's defaults let the ratio drift under load
+_COUPLING = {"solref": (0.004, 1.0), "solimp": (0.999, 0.999, 0.001)}  # MuJoCo's defaults let the ratio drift
 _SENSORS = {"touch": ["touch"], "force": ["force"], "torque": ["torque"], "imu": ["accelerometer", "gyro"],
             "magnetometer": ["magnetometer"], "velocimeter": ["velocimeter"], "frame": ["framepos", "framequat"]}
 
@@ -95,6 +95,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     joints, drivers, gears, sensors = {}, {}, {}, {}
     separate_visuals = any(n.body is not None and n.body.visual is not n.body.collision and n.body.visual
                            for n in r.nodes.values())
+    bits = _collision_bits(r, out)
 
     def actuator(d: RDrive, name: str, target: str, where: str, force: Optional[tuple] = None) -> bool:
         """Write drive `d` as actuator `name`; whether it was written.
@@ -179,6 +180,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
                      ("friction", "frictionloss"), ("armature", "armature")):
             if dyn.get(k):
                 attrs.append(f'{a}="{f(dyn[k])}"')
+        attrs += [f'{k}="{v(x)}"' for k, x in j.mujoco.items()]
         if j.driver is not None:
             d = r.nodes[j.driver[0]].drives[j.driver[1]]
             if d.effort is not None:
@@ -227,13 +229,22 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
                 attrs.append(f'friction="{v((slide, *spin))}"')
             if s.restitution is not None:
                 out.note(where, "restitution; MuJoCo has no coefficient for it", "dropped")
-            if s.contact and len(s.contact) == 2:
+            if "solref" in s.mujoco:
+                if s.contact:
+                    out.note(where, "contact stiffness and damping; `mujoco.solref` is written instead", "dropped")
+            elif s.contact and len(s.contact) == 2:
                 attrs.append(f'solref="{v((-s.contact["stiffness"], -s.contact["damping"]))}"')
             elif s.contact:
                 out.note(where, f"contact {next(iter(s.contact))}; MuJoCo needs both stiffness and damping",
                          "dropped")
-            if s.group != "default":
-                out.note(where, f"collision group {s.group}", "dropped")
+            if s.margin is not None:
+                attrs.append(f'margin="{f(s.margin)}"')
+            # condim and priority are integers; the rest are vectors
+            attrs += [f'{k}="{v(x)}"' if isinstance(x, tuple) else f'{k}="{int(x)}"' for k, x in s.mujoco.items()]
+            for k in s.vsim:
+                out.note(where, f"vsim.{k}; MuJoCo has no such setting", "dropped")
+            if bits is not None:
+                attrs.append(f'contype="{bits[s.group][0]}" conaffinity="{bits[s.group][1]}"')
         elif s.color is not None:
             attrs.append(f'rgba="{v(s.color if len(s.color) == 4 else (*s.color, 1.0))}"')
         if tag == "visual" and s.texture is not None:
@@ -390,6 +401,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     coll_group = ' group="3"' if separate_visuals else ""
     parts = [f'<mujoco model="{base.id}">',
              '  <compiler angle="radian" inertiafromgeom="false" autolimits="true"/>',
+             *([f'  <option integrator="{r.settings["integrator"]}"/>'] if r.settings.get("integrator") else []),
              "  <default>",
              f'    <default class="collision"><geom{coll_group}/></default>',
              '    <default class="visual"><geom contype="0" conaffinity="0" group="1"/></default>',
@@ -403,10 +415,13 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
         parts += ["  <tendon>", *tendon_xml, "  </tendon>"]
     if led:
         parts.append("  <equality>")
+        given = r.settings.get("coupling", {})
+        stiff = " ".join(f'{k}="{v(given.get(k, x))}"' for k, x in _COUPLING.items())
         for b, (a, h) in led.items():
             parts.append(f'    <joint name="{h.id}" joint1="{b}" joint2="{a}" '
-                         f'polycoef="{v((h.offset, h.ratio, 0.0, 0.0, 0.0))}" {_COUPLING}/>')
-            out.note(f"hyperedges/{h.id}", f"coupling stiffness {_COUPLING}", "default")
+                         f'polycoef="{v((h.offset, h.ratio, 0.0, 0.0, 0.0))}" {stiff}/>')
+            if len(given) < len(_COUPLING):
+                out.note(f"hyperedges/{h.id}", f"coupling stiffness {stiff}", "default")
         parts.append("  </equality>")
     if actuator_xml:
         parts += ["  <actuator>", *actuator_xml, "  </actuator>"]
@@ -416,6 +431,26 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     return MJCFBody("\n".join(parts), base.id, base.anchor is not None, dict(t.link_of),
                     {k: list(x) for k, x in t.links.items()}, joints, drivers, gears, sensors, assets,
                     sidecar(r, TARGET, VERSION, out))
+
+
+def _collision_bits(r: Resolved, out: Out) -> Optional[dict]:
+    """Each collision group's `(contype, conaffinity)` (SPEC §9.1), or `None` when the space has no groups.
+
+    Bit 0 is `world`, matching MuJoCo's default scene geoms (1, 1); each group has a bit of its own, and its
+    affinity holds the bits of the groups it lists, so two shapes touch when either lists the other. `default` lists
+    everything."""
+    named = sorted(r.collision.groups)
+    if not named:
+        return None
+    if len(named) > 30:
+        out.refuse("collision/groups", f"{len(named)} collision groups; MuJoCo has 31 bits besides the world's")
+        return None
+    bit = {"world": 1, "default": 2, **{g: 4 << i for i, g in enumerate(named)}}
+    every = sum(bit.values())
+    bits = {"default": (2, every)}
+    for g in named:
+        bits[g] = (bit[g], sum(bit[x] for x in r.collision.groups[g] if x in bit))
+    return bits
 
 
 def save(body: MJCFBody, path: Union[str, Path]) -> Path:

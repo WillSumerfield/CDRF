@@ -129,7 +129,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
         members = [(m, L.inverse() * pose[m]) for m in links[ln]]
         shapes[ln] = []
         parts, densities, explicit, missing = [], set(), False, False
-        geom = []
+        geom, margins = [], set()
         for m, T in members:
             b = r.nodes[m].body
             if b is None:
@@ -150,6 +150,13 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
                     if getattr(s, k) is not None:
                         out.note(f"nodes/{m}/body/collision/{i}", f"{k} is set through VSim's API, not its file",
                                  "dropped")
+                for k in s.vsim:
+                    out.note(f"nodes/{m}/body/collision/{i}", f"vsim.{k} is set through VSim's API, not its file",
+                             "dropped")
+                for k in s.mujoco:
+                    out.note(f"nodes/{m}/body/collision/{i}", f"mujoco.{k}; VSim has no such setting", "dropped")
+                if s.margin is not None:
+                    margins.add(s.margin)
                 if s.group != "default":
                     out.note(f"nodes/{m}/body/collision/{i}", f"collision group {s.group}", "dropped")
             if b.visual is not b.collision:
@@ -173,6 +180,11 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
                              if ln in tree_link else _stage(r.nodes[ln].features, f"nodes/{ln}", out))
             inertial = _explicit_inertial(mass, inertia)
         body = "\n" + "\n".join(geom) if geom else ""
+        if margins:
+            # VSim's contact offset is per link
+            if len(margins) > 1:
+                out.note(f"links/{ln}", f"shape margins {sorted(margins)}; the link takes the largest", "emulated")
+            body += f'\n        <miscellaneous contactOffset="{_f(max(margins))}"/>'
         link_xml.append(f'    <link name="{ln}">{inertial}{body}\n    </link>')
 
         for m, T in members:
@@ -227,6 +239,12 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
         out.note(f"collision/{a}-{b}", "a collision exclusion between non-adjacent links", "dropped")
     lost_collisions(r, t, lambda a, b: frozenset((a, b)) in adjacent, out)
 
+    for j in (j for e in r.edges.values() for j in e.joints):
+        for k in j.mujoco:
+            out.note(f"joints/{j.name}", f"mujoco.{k}; VSim has no such setting", "dropped")
+    for k, x in r.settings.items():
+        if x:
+            out.note(f"settings/mujoco/{k}", f"mujoco.{k}; VSim has no such setting", "dropped")
     if out.refusals:
         raise ValidationError(out.refusals)
     parts = [f'<robot name="{base.id}">', *link_xml, *joint_xml, "    <actuator>", *motor_xml,

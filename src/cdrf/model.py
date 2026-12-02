@@ -43,6 +43,13 @@ class Dynamics:
 
 
 @dataclass(frozen=True)
+class MujocoJoint:
+    """A joint's MuJoCo-only settings (SPEC §7.3): limit softness."""
+    solreflimit: Optional[list] = None
+    solimplimit: Optional[list] = None
+
+
+@dataclass(frozen=True)
 class Joint:
     """A joint of an edge type (SPEC §7.2) or of an anchor (§6.5)."""
     type: Any
@@ -52,6 +59,7 @@ class Joint:
     limit: Any = None
     dynamics: Optional[Dynamics] = None
     initial: Any = None
+    mujoco: Optional[MujocoJoint] = None
 
 
 @dataclass(frozen=True)
@@ -148,6 +156,21 @@ class Contact:
 
 
 @dataclass(frozen=True)
+class MujocoContact:
+    """A material's or shape's MuJoCo-only contact settings (SPEC §7.1)."""
+    condim: Optional[int] = None
+    solimp: Optional[list] = None
+    solref: Optional[list] = None
+    priority: Optional[int] = None
+
+
+@dataclass(frozen=True)
+class VsimContact:
+    """A material's or shape's VSim-only contact settings (SPEC §7.1)."""
+    roughness: Num = None
+
+
+@dataclass(frozen=True)
 class Elastic:
     youngs_modulus: Num
     poisson_ratio: Num
@@ -160,6 +183,9 @@ class Material:
     friction: Optional[Friction] = None
     restitution: Num = None
     contact: Optional[Contact] = None
+    margin: Num = None
+    mujoco: Optional[MujocoContact] = None
+    vsim: Optional[VsimContact] = None
     elastic: Optional[Elastic] = None
 
 
@@ -220,6 +246,9 @@ class CollisionShape(_Shape):
     friction: Optional[Friction] = None
     restitution: Num = None
     contact: Optional[Contact] = None
+    margin: Num = None
+    mujoco: Optional[MujocoContact] = None
+    vsim: Optional[VsimContact] = None
     group: Optional[str] = None
 
 
@@ -394,6 +423,28 @@ class CollisionRules:
 
 
 @dataclass(frozen=True)
+class MujocoCoupling:
+    """How stiffly MuJoCo holds a coupling (SPEC §7.3)."""
+    solref: Optional[list] = None
+    solimp: Optional[list] = None
+
+
+@dataclass(frozen=True)
+class MujocoSettings:
+    """The space's MuJoCo-only settings (SPEC §7.3)."""
+    integrator: Optional[str] = None
+    joint: Optional[MujocoJoint] = None
+    coupling: Optional[MujocoCoupling] = None
+
+
+@dataclass(frozen=True)
+class Settings:
+    """Space-wide simulator settings (SPEC §7.3)."""
+    material: Optional[str] = None
+    mujoco: Optional[MujocoSettings] = None
+
+
+@dataclass(frozen=True)
 class Constraint:
     expr: str
     node_type: Optional[str] = None
@@ -407,6 +458,7 @@ class Space:
     imports: Optional[dict[str, SpaceRef]] = None
     parameters: Optional[dict[str, Feature]] = None
     materials: Optional[dict[str, Material]] = None
+    settings: Optional[Settings] = None
     node_types: Optional[dict[str, NodeType]] = None
     edge_types: Optional[dict[str, EdgeType]] = None
     hyperedge_types: Optional[dict[str, HyperedgeType]] = None
