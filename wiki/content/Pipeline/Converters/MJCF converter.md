@@ -26,6 +26,9 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
   reported as dropped. `margin` and the [[Settings|`mujoco` settings]] are written on the geom (limit settings on the
   joint); `mujoco.solref` replaces stiffness and damping.
 - **Collision groups** become `contype`/`conaffinity` bits; see [[Collision]].
+- **Keeping the source's bodies.** `convert(..., keep_bodies=True)` writes every node with a body as its own
+  MuJoCo body, and an edge's joints all on its child body, with no stage bodies: an imported robot comes out with its
+  bodies as they were.
 - **Integrator.** `settings.mujoco.integrator` is written as `<option integrator>`; nothing else in `<option>`.
 - **Drives.** On joints, `torque` drives are `<motor>`s with `gear`, and `position` and `velocity` drives are
   `<position>` and `<velocity>` actuators with their gains (see [[Drives]] for the forces and how to keep them

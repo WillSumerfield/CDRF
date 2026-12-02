@@ -173,6 +173,9 @@ What this is → [[MJCF converter]]
     (MuJoCo's default scene geom, 1 and 1, collides as `world`), `default` has bit 1 and every bit in its affinity,
     and each group has a bit of its own and the bits of the groups it lists in its affinity. More than 30 groups are
     refused.
+18. With `keep_bodies`, every node with a body is its own MuJoCo body, also across a rigid edge, and an edge's
+    joints all sit on its child body in order, with no stage bodies. This keeps an imported robot's bodies as they
+    were.
 
 ### 11.7 URDF
 <!-- wiki -->
