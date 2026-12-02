@@ -72,11 +72,13 @@ def _range(lo: float, hi: float) -> str:
     return v((lo - 1e-9 * max(1.0, abs(lo)) if lo == hi else lo, hi))
 
 
-def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
+def convert(r: Union[Resolved, Document], strict: bool = False, keep_bodies: bool = False) -> MJCFBody:
     """Convert a resolved graph (or a document, resolved first) to MJCF.
 
     - `r`: the graph.
     - `strict`: refuse anything MJCF would drop or emulate, instead of reporting it.
+    - `keep_bodies`: keep the source robot's bodies: every node with a body is its own MuJoCo body, even across a
+      rigid edge, and an edge's joints all sit on its child body, with no stage bodies between them.
 
     Raises `ValidationError` naming every refusal: a cycle, several components, an anchored node besides the base,
     a jointed edge entered from its child, a joint type MJCF has no element for.
@@ -84,7 +86,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
     if isinstance(r, Document):
         r = resolve(r)
     out = Out(strict)
-    t = tree(r, "MJCF", out, ("coupling", "fixed_tendon", "spatial_tendon", "slider_crank"))
+    t = tree(r, "MJCF", out, ("coupling", "fixed_tendon", "spatial_tendon", "slider_crank"), keep_bodies)
     led = followers(r, out)
     base = r.nodes[t.base]
     meshes: dict[tuple, str] = {}  # (path, scale) → asset name
@@ -345,6 +347,17 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> MJCFBody:
         lines, opened[0] = [], 0
         if not js:
             return [f'{ind}<body name="{ln}" pos="{v(pos)}">']
+        if keep_bodies:
+            # MuJoCo applies a body's joints in order, as stages would, without their mass
+            F = last if last is not None else Tf(p=pos)
+            quat = "" if F.close(Tf(p=F.p)) else f' quat="{_wxyz(F.R)}"'
+            lines.append(f'{ind}<body name="{ln}" pos="{v(F.p)}"{quat}>')
+            for j in js:
+                ax = axis(j.axis) if j.axis is not None else None
+                if ax is not None and last is not None:
+                    ax = Tf(F.R).inverse().rotate(ax)
+                lines.append(joint(j, ln, (0.0, 0.0, 0.0), ax, f"{ind}  "))
+            return lines
         for k, j in enumerate(js):
             is_last = k == len(js) - 1
             here = "  " * opened[0]

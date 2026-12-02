@@ -106,12 +106,13 @@ class Tree:
         return (self.pose[e.parent] * r.nodes[e.parent].ports[e.parent_port]).R
 
 
-def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("coupling",)) -> Tree:
+def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("coupling",), keep: bool = False) -> Tree:
     """Lay `r` out as links, refusing what no tree converter builds: several components, a cycle, an anchored node
     besides the base, a jointed edge entered from its child. What none of them writes (compliance, joint
     start positions, drives that act on their own node) is reported dropped.
 
     - `writes`: the kinds of hyperedge this converter writes; the others are reported dropped.
+    - `keep`: every node with a body is its own link, even across a rigid edge.
     """
     lay = r.layout()
     if len(lay.bases) > 1:
@@ -153,7 +154,7 @@ def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("couplin
             continue
         bodied = node.body is not None and bool(node.body.collision or node.body.mass)
         sensed = any(s.sensor is not None for s in node.sites.values())
-        if not e.joints and not (bodied and sensed):
+        if not e.joints and not (bodied and (sensed or keep)):
             link_of[n] = link_of[parent]
             links[link_of[n]].append(n)
             continue

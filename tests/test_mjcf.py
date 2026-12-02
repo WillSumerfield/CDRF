@@ -128,3 +128,38 @@ def test_fixtures_compile_in_mujoco(path, tmp_path):
     r = cdrf.resolve(doc)
     m, _ = _compile(mjcf.convert(r), tmp_path)
     assert m.nbody > 1
+
+
+def _hip_and_pads():
+    """A torso, a two-joint hip, and two rigid plates on the arm."""
+    s = arm_space()
+    s["node_types"]["Plate"] = {"ports": {"in": {}},
+                                "body": {"collision": [{"box": {"size": [0.01, 0.01, 0.002]}, "density": 500}]}}
+    s["edge_types"]["torso_arm"]["joints"] = [
+        {"type": "revolute", "axis": [1, 0, 0], "limit": [-1, 1], "driver": "none"},
+        {"type": "revolute", "driver": "child"}]
+    s["node_types"]["Arm"]["ports"]["out2"] = {"xyz": [0.05, 0, 0.01]}
+    s["edge_types"]["arm_end"]["child"] = "Plate"
+    s["edge_types"]["arm_end2"] = {"parent": "Arm", "parent_port": "out2", "child": "Plate"}
+    g = arm_graph("Plate")
+    g["nodes"]["p"] = {"type": "Plate"}
+    g["edges"]["p"] = {"type": "arm_end2", "parent": "a", "child": "p", "parent_port": "out2"}
+    return make(s, g)
+
+
+def test_keep_bodies_keeps_rigid_parts_and_puts_both_hip_joints_on_one_body(tmp_path):
+    doc = _hip_and_pads()
+    merged, kept = mjcf.convert(doc), mjcf.convert(doc, keep_bodies=True)
+    assert merged.links["a"] == ["a", "e", "p"] and "a/0.stage" in merged.xml
+    assert kept.links == {"t": ["t"], "a": ["a"], "e": ["e"], "p": ["p"]} and ".stage" not in kept.xml
+    a = ET.fromstring(kept.xml).find(".//body[@name='a']")
+    assert [j.get("name") for j in a.findall("joint")] == ["a/0", "a/1"]
+    assert {b.get("name") for b in a.findall("body")} == {"e", "p"}
+    m1, d1 = _compile(merged, tmp_path / "m")
+    m2, d2 = _compile(kept, tmp_path / "k")
+    # the same robot, less the stage's mass
+    stage = m1.body("a/0.stage").id
+    m_stage, M = m1.body_mass[stage], m1.body_subtreemass[1]
+    assert m2.body_subtreemass[1] == pytest.approx(M - m_stage)
+    want = (d1.subtree_com[1] * M - d1.xipos[stage] * m_stage) / (M - m_stage)
+    assert d2.subtree_com[1] == pytest.approx(want, abs=1e-12)
