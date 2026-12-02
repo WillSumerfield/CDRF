@@ -4,6 +4,7 @@
     cdrf hash F                                     the space hash, and whether a graph names it
     cdrf convert F --to vsim|mjcf|urdf [-o OUT]     the simulator file, its meshes and its sidecar
     cdrf inspect F                                  a plain-text summary
+    cdrf import F [-o OUT] [--name NAME]            a MuJoCo (.xml) or URDF (.urdf) robot as a starting .cdrf
 """
 from __future__ import annotations
 
@@ -22,6 +23,21 @@ from .validate import validate
 
 EXTENSIONS = {"vsim": ".vsim", "mjcf": ".xml", "urdf": ".urdf"}
 _DOFS = {"spherical": 3, "universal": 2}
+
+
+def _import(args) -> int:
+    from .files import save
+    if args.file.suffix == ".urdf":
+        from .importers.urdf import read_urdf as reader
+    else:
+        from .importers.mjcf import read_mjcf as reader
+    doc, report = reader(args.file, name=args.name)
+    out = args.output or args.file.with_suffix(".cdrf")
+    save(doc, out)
+    for e in report:
+        print(f"{e['where']}: {e['what']} ({e['how']})")
+    print(f"wrote {out}")
+    return 0
 
 
 def _check(args) -> int:
@@ -136,14 +152,18 @@ def main(argv=None) -> int:
     for name, run, text in (("check", _check, "list every problem; exit 1 if any"),
                             ("hash", _hash, "print the space hash; exit 1 if the graph names another"),
                             ("convert", _convert, "write a simulator file, its meshes and its sidecar"),
-                            ("inspect", _inspect, "print a summary")):
+                            ("inspect", _inspect, "print a summary"),
+                            ("import", _import, "read a MuJoCo or URDF robot into a starting .cdrf")):
         p = sub.add_parser(name, help=text, description=text)
-        p.add_argument("file", type=Path, help="a .cdrf file")
+        p.add_argument("file", type=Path, help="a .urdf file, else MJCF" if name == "import" else "a .cdrf file")
         p.set_defaults(run=run)
         if name == "convert":
             p.add_argument("--to", required=True, choices=list(EXTENSIONS))
             p.add_argument("-o", "--output", type=Path, help="default: the input with the target's extension")
             p.add_argument("--strict", action="store_true", help="refuse to emulate or drop anything")
+        if name == "import":
+            p.add_argument("-o", "--output", type=Path, help="default: the input with .cdrf")
+            p.add_argument("--name", help="the space's name; default import/<model name>")
     args = parser.parse_args(argv)
     try:
         return args.run(args)

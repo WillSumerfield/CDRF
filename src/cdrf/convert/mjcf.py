@@ -261,6 +261,8 @@ def convert(r: Union[Resolved, Document], strict: bool = False, keep_bodies: boo
             e = M.entries(mp.inertia)
             full = v(e[k] for k in ("ixx", "iyy", "izz", "ixy", "ixz", "iyz"))
             return f'<inertial pos="{v(mp.com)}" mass="{f(mp.mass)}" fullinertia="{full}"/>'
+        if keep_bodies:
+            return ""  # massless, as in the source; MuJoCo checks that whatever moves has mass
         feats, where = ((r.edges[t.tree_link[ln][0]].features, f"edges/{t.tree_link[ln][0]}")
                         if ln in t.tree_link else (r.nodes[ln].features, f"nodes/{ln}"))
         mass, i = stage(feats, "mujoco", where, out)
@@ -287,7 +289,8 @@ def convert(r: Union[Resolved, Document], strict: bool = False, keep_bodies: boo
         n_open = opened[0]
         ind = "  " * (depth + n_open)
         inner = ind + "  "
-        lines.append(inner + inertial(ln, members))
+        if (inr := inertial(ln, members)):
+            lines.append(inner + inr)
         for m, T in members:
             b = r.nodes[m].body
             if b is None:
