@@ -22,13 +22,16 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
 - **Shapes** keep their kind (a cylinder is a cylinder); MuJoCo collides a mesh's convex hull.
 - **Contact.** If any friction is stated, sliding (`dynamic`, else `static`), torsional and rolling are all written,
   with MuJoCo's defaults for the unstated ones. MuJoCo uses torsional friction only from `condim` 4 and
-  rolling only at 6 (the default is 3). `condim` is the task's setting, so it isn't written. Soft contact (`solref`) needs both stiffness and damping; one
-  alone is reported as dropped.
+  rolling only at 6 (the default is 3). Soft contact (`solref`) needs both stiffness and damping; one alone is
+  reported as dropped. `margin` and the [[Settings|`mujoco` settings]] are written on the geom (limit settings on the
+  joint); `mujoco.solref` replaces stiffness and damping.
+- **Collision groups** become `contype`/`conaffinity` bits; see [[Collision]].
+- **Integrator.** `settings.mujoco.integrator` is written as `<option integrator>`; nothing else in `<option>`.
 - **Drives.** On joints, `torque` drives are `<motor>`s with `gear`, and `position` and `velocity` drives are
   `<position>` and `<velocity>` actuators with their gains (see [[Drives]] for the forces and how to keep them
   stable). `action_range` is `ctrlrange`; `effort` is the joint's `actuatorfrcrange`. Joint dynamics map to `stiffness springref damping frictionloss armature`.
 - **[[Couplings]]** are `<equality>` joints named after the hyperedge. They are stiffer than MuJoCo's default
-  (`solref="0.004 1" solimp="0.999 0.999 0.001"`), a reported default.
+  (`settings.mujoco.coupling`, else `solref="0.004 1" solimp="0.999 0.999 0.001"`, a reported default).
 - **[[Tendons]]** are `<fixed>` or `<spatial>`, with their drives as actuators of the same name. A cord's spring and
   drive only pull. The sites it runs through are written, and its wraps are geoms that don't collide.
 - **[[Slider cranks]]** are actuators of the same name. Nothing holds the rod in place, and the two sites are
@@ -39,13 +42,12 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
 - **Exclusions** are written as `<exclude>`, except between a body and its parent where MuJoCo already skips them.
   It doesn't when the parent is welded to the world, so a fixed base gets one for each child it shouldn't hit.
 - **Reports** velocity limits, `time_constant`, other control modes, drive settings MuJoCo has no match
-  for (see [[Drives]]), a wrap cylinder's length, sensor noise, restitution, textures,
-  collision groups, other sensors and deformables, plus what [[Pipeline/Converters/index|every converter]] reports.
+  for (see [[Drives]]), a wrap cylinder's length, sensor noise, restitution, `vsim` settings, textures,
+  other sensors and deformables, plus what [[Pipeline/Converters/index|every converter]] reports.
 - **Refuses** what every converter does: see [[Pipeline/Converters/index|Converters]]. Closing cycles with equality
   constraints isn't built yet.
 - **Meshes** are copied beside the file; ASCII STLs are rewritten as binary, the only STL MuJoCo reads.
-- Solver settings other than a coupling's stiffness and stated soft contact aren't written, so MuJoCo's defaults
-  stand. The `mujoco:` features read are `stage_mass`,
+- Scene settings (timestep, solver, gravity, fluid) aren't written: they are the task's. The `mujoco:` features read are `stage_mass`,
   `stage_inertia` and `touch_radius`.
 
 ## Reference

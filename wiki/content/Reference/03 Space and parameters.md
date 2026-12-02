@@ -14,7 +14,7 @@ What this is → [[Concepts/Space/index|Space]]
 
 ```json
 "space": {"name": "…", "config": {…}, "imports": {…}, "parameters": {…}, "materials": {…},
-          "node_types": {…}, "edge_types": {…}, "hyperedge_types": {…}, "collision": {…},
+          "settings": {…}, "node_types": {…}, "edge_types": {…}, "hyperedge_types": {…}, "collision": {…},
           "constraints": […], "assets": {…}}
 ```
 
@@ -25,6 +25,7 @@ What this is → [[Concepts/Space/index|Space]]
 | `imports` | alias → import (§4.1) | `{}` | other spaces used here |
 | `parameters` | name → feature (§5) | `{}` | space-wide features |
 | `materials` | name → material (§7.1) | `{}` | what shapes are made of |
+| `settings` | settings (§7.3) | none | space-wide simulator settings |
 | `node_types` | name → node type (§6) | `{}` | the kinds of part |
 | `edge_types` | name → edge type (§7.2) | `{}` | the permitted joins |
 | `hyperedge_types` | name → hyperedge type (§8) | `{}` | couplings, tendons, linkages |

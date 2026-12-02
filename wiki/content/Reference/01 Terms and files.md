@@ -11,7 +11,7 @@ Plain-words versions: [[Glossary]], [[Frames and units]].
 
 | Term | Meaning |
 |---|---|
-| **Space** | node, edge and hyperedge types, their features, materials, collision rules, constraints, assets |
+| **Space** | node, edge and hyperedge types, their features, materials, settings, collision rules, constraints, assets |
 | **Graph** | one robot from a space: nodes, edges, hyperedges, and values for free features. No root |
 | **Node type** / **node** | a kind of rigid or deformable part / one part in a graph |
 | **Edge type** / **edge** | a permitted join between two node types / one join in a graph, from a parent port to a child port |

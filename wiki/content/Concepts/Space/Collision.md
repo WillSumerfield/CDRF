@@ -31,7 +31,7 @@ parts joined by an edge. The gripper keeps its palm from hitting its own fingers
 |---|---|---|---|
 | joined by one joint | never collide: VSim skips them | never collide: MuJoCo skips them, or an `<exclude>` when the base is welded to the world | up to the loader |
 | other exclusions | reported | `<exclude>` | reported |
-| groups | reported | reported | reported |
+| groups | reported | `contype`/`conaffinity` bits | reported |
 | `collide: true` across one joint | reported | works from a base welded to the world, else reported | reported |
 | `collide: true` across joints in series | works | works | up to the loader |
 

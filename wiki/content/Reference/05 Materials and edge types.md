@@ -4,7 +4,7 @@ tags: [leaf]
 ---
 <!-- wiki -->
 ## Summary
-Materials (density, friction, contact, elasticity) and edge types: which node types may join, where, and through
+Materials (density, friction, contact, elasticity), simulator settings, and edge types: which node types may join, where, and through
 which joints. Plain-words versions: [[Materials]], [[Concepts/Space/Edge types/index|Edge types]], [[Joints]].
 <!-- /wiki -->
 ## 7. Materials and edge types
@@ -16,7 +16,9 @@ What this is → [[Materials]]
 
 ```json
 "materials": {"pla": {"density": 1250, "friction": {"static": 0.6, "dynamic": 0.5, "torsional": 0.005,
-                      "rolling": 0.0001}, "restitution": 0.1, "contact": {"stiffness": 1e5, "damping": 50}}}
+                      "rolling": 0.0001}, "restitution": 0.1, "contact": {"stiffness": 1e5, "damping": 50},
+                      "margin": 0.001, "mujoco": {"condim": 3, "solimp": [0.9, 0.95, 0.001]},
+                      "vsim": {"roughness": 0.2}}}
 ```
 
 | Field | Value | Default | Meaning |
@@ -29,6 +31,12 @@ What this is → [[Materials]]
 | `restitution` | 0 … 1 | converter's | bounce |
 | `contact.stiffness` | ≥ 0, N/m | converter's | soft-contact spring |
 | `contact.damping` | ≥ 0, N·s/m | converter's | soft-contact damper |
+| `margin` | ≥ 0, m | converter's | distance at which contact starts |
+| `mujoco.condim` | `1`, `3`, `4`, `6` | MuJoCo's | MuJoCo only: contact dimensions (`1` no friction, `3` sliding, `4` + torsional, `6` + rolling) |
+| `mujoco.solimp` | 3 to 5 numbers | MuJoCo's | MuJoCo only: contact impedance |
+| `mujoco.solref` | 2 numbers | MuJoCo's | MuJoCo only: contact reference, either form |
+| `mujoco.priority` | integer | MuJoCo's | MuJoCo only: which shape's numbers a contact takes |
+| `vsim.roughness` | ≥ 0 | VSim's | VSim only: material roughness |
 | `elastic.youngs_modulus` * | ≥ 0, Pa | — | stiffness of a deformable body |
 | `elastic.poisson_ratio` * | (−1, 0.5) | — | lateral strain ratio |
 | `elastic.damping` | ≥ 0 | — | internal damping |
@@ -39,9 +47,37 @@ What this is → [[Materials]]
 simulator's own default, or the value its converter picks, which the converter **must** report (§11.4).
 
 1. When two shapes touch, the converter's simulator combines their materials by its own rule.
-2. A contact field (`friction`, `restitution`, `contact`) missing from a material, or on a shape with no material,
-   takes the converter's default.
-3. Expressions in a material read only parameters (§3.2).
+2. A contact field (`friction`, `restitution`, `contact`, `margin`, `mujoco`, `vsim`) missing from a material, or
+   on a shape with no material and no `settings.material` (§7.3), takes the converter's default.
+3. Expressions in a material read only parameters (§3.2); `mujoco` fields are literals.
+4. A shape's `mujoco` and `vsim` fields replace its material's field by field.
+5. In MuJoCo, `mujoco.solref` replaces `contact.stiffness` and `contact.damping`, which are reported dropped.
+6. A field under `mujoco` or `vsim` that this spec doesn't list is invalid. A user's own settings go in `user`
+   features (§3.3).
+
+### 7.3 Settings
+<!-- wiki -->
+What this is → [[Settings]]
+<!-- /wiki -->
+
+```json
+"settings": {"material": "pla",
+             "mujoco": {"integrator": "implicitfast", "joint": {"solreflimit": [0.02, 1]},
+                        "coupling": {"solref": [0.004, 1], "solimp": [0.999, 0.999, 0.001]}}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `material` | material name (§7.1) | none | the material of collision shapes that name none |
+| `mujoco.integrator` | `Euler`, `RK4`, `implicit`, `implicitfast` | MuJoCo's | MuJoCo only: the integrator |
+| `mujoco.joint` | as a joint's `mujoco` (§7.2) | none | MuJoCo only: every joint's limit settings, under its own |
+| `mujoco.coupling.solref` | 2 numbers | `[0.004, 1]` | MuJoCo only: how stiffly a coupling holds its ratio |
+| `mujoco.coupling.solimp` | 3 to 5 numbers | `[0.999, 0.999, 0.001]` | MuJoCo only: a coupling's impedance |
+
+1. Only the space being converted counts: an imported space's `settings` are ignored.
+2. Nothing overrides `mujoco.integrator`; a joint's own `mujoco` fields replace `mujoco.joint`'s field by field.
+3. Settings are part of the space and its hash (§12). Scene settings (timestep, solver, gravity, fluid, the floor's
+   contacts) are not: they belong to whatever loads the robot.
 
 ### 7.2 Edge types
 <!-- wiki -->
@@ -100,6 +136,8 @@ What this is → [[Joints]]
 | `dynamics.friction` | ≥ 0 | the drive's, else `0` | dry friction |
 | `dynamics.armature` | ≥ 0 | the drive's, else `0` | rotor inertia |
 | `initial` | a number; spherical: an axis-angle 3-vector; universal: two numbers | — | start position; a graph edge **may** override it (§10) |
+| `mujoco.solreflimit` | 2 numbers | `settings.mujoco.joint`'s, else MuJoCo's | MuJoCo only: limit reference |
+| `mujoco.solimplimit` | 3 to 5 numbers | `settings.mujoco.joint`'s, else MuJoCo's | MuJoCo only: limit impedance |
 
 1. A driven joint takes `axis`, `limit` and `dynamics` from its driver's drive, field by field, wherever it states
    none.

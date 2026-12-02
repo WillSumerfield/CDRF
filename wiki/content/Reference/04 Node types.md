@@ -93,9 +93,10 @@ A non-uniform `scale` on a mesh whose frame is rotated against the node axes wou
 |---|---|---|---|
 | `frame` | frame | identity | the shape's frame in the node frame |
 | one geometry **req** | below | — | its size and kind |
-| `material` | material name (§7.1) | none | what it is made of |
+| `material` | material name (§7.1) | `settings.material` (§7.3), else none | what it is made of |
 | `friction`, `restitution`, `contact` | as in a material | the material's | override for this shape. The whole field is replaced: a `friction` with only `dynamic` drops the material's other coefficients |
 | `density` | ≥ 0, kg/m³ | the material's | override for this shape |
+| `margin`, `mujoco`, `vsim` | as in a material | the material's | override for this shape; `mujoco` and `vsim` field by field |
 | `group` | collision group (§9.1) | `default` | which shapes it collides with |
 
 **Visual shape:** a `frame`, exactly one geometry, `color` (rgba in [0, 1]) and/or `texture` (an asset path).

@@ -34,6 +34,7 @@ Every CDRF term, one line each, linked to its page.
 | **Sidecar** | converter | a JSON file next to a converter's output, reporting what the target couldn't hold. See [[Sidecar]] |
 | **Site** | space | a frame on a node type for sensors, tendons and thrust. See [[Sites]] |
 | **Slider-crank** | space | a hyperedge type whose drive pushes a pin along a rail, and a rod passes the push to a crank. See [[Slider cranks]] |
+| **Settings** | space | simulator settings for the whole space: a default material, MuJoCo's integrator and joint limits. See [[Settings]] |
 | **Space** | space | the catalogue of parts and the rules for joining them. See [[Concepts/Space/index\|Space]] |
 | **Space hash** | space | the space's identity: a SHA-256 of its canonical form. See [[Space hash]] |
 | **Stage** | converter | a tiny-mass link a converter puts between two joints in series. See [[Output names]] |

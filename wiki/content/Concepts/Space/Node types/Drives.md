@@ -57,8 +57,7 @@ In MJCF, with action `u`, joint position `q` and speed `q̇`:
   `effort` can hide it by capping the force, so MuJoCo may give no warning. It happens with MuJoCo's default
   integrator, Euler, roughly when `kd·timestep` (`kp·timestep` for a `velocity` drive) is over twice the joint's
   effective inertia, armature included. Lower the gain, shorten the timestep, or try
-  `<option integrator="implicitfast"/>`. The integrator and timestep affect the whole scene, so the converter sets
-  neither: your task does.
+  `implicitfast` (the space's `settings.mujoco.integrator`, see [[Settings]]). The timestep is the task's.
 
 ## Reference
 - [[Reference/04 Node types|§6.4 Drives]]

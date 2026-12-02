@@ -17,7 +17,7 @@ Examples: `examples/walker.cdrf` (a planar walker), `examples/gripper.cdrf` (rai
 
 | Term | Meaning |
 |---|---|
-| **Space** | node, edge and hyperedge types, their features, materials, collision rules, constraints, assets |
+| **Space** | node, edge and hyperedge types, their features, materials, settings, collision rules, constraints, assets |
 | **Graph** | one robot from a space: nodes, edges, hyperedges, and values for free features. No root |
 | **Node type** / **node** | a kind of rigid or deformable part / one part in a graph |
 | **Edge type** / **edge** | a permitted join between two node types / one join in a graph, from a parent port to a child port |
@@ -172,7 +172,7 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 
 ```json
 "space": {"name": "…", "config": {…}, "imports": {…}, "parameters": {…}, "materials": {…},
-          "node_types": {…}, "edge_types": {…}, "hyperedge_types": {…}, "collision": {…},
+          "settings": {…}, "node_types": {…}, "edge_types": {…}, "hyperedge_types": {…}, "collision": {…},
           "constraints": […], "assets": {…}}
 ```
 
@@ -183,6 +183,7 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 | `imports` | alias → import (§4.1) | `{}` | other spaces used here |
 | `parameters` | name → feature (§5) | `{}` | space-wide features |
 | `materials` | name → material (§7.1) | `{}` | what shapes are made of |
+| `settings` | settings (§7.3) | none | space-wide simulator settings |
 | `node_types` | name → node type (§6) | `{}` | the kinds of part |
 | `edge_types` | name → edge type (§7.2) | `{}` | the permitted joins |
 | `hyperedge_types` | name → hyperedge type (§8) | `{}` | couplings, tendons, linkages |
@@ -311,9 +312,10 @@ A non-uniform `scale` on a mesh whose frame is rotated against the node axes wou
 |---|---|---|---|
 | `frame` | frame | identity | the shape's frame in the node frame |
 | one geometry **req** | below | — | its size and kind |
-| `material` | material name (§7.1) | none | what it is made of |
+| `material` | material name (§7.1) | `settings.material` (§7.3), else none | what it is made of |
 | `friction`, `restitution`, `contact` | as in a material | the material's | override for this shape. The whole field is replaced: a `friction` with only `dynamic` drops the material's other coefficients |
 | `density` | ≥ 0, kg/m³ | the material's | override for this shape |
+| `margin`, `mujoco`, `vsim` | as in a material | the material's | override for this shape; `mujoco` and `vsim` field by field |
 | `group` | collision group (§9.1) | `default` | which shapes it collides with |
 
 **Visual shape:** a `frame`, exactly one geometry, `color` (rgba in [0, 1]) and/or `texture` (an asset path).
@@ -419,7 +421,9 @@ node floats) or an anchor:
 
 ```json
 "materials": {"pla": {"density": 1250, "friction": {"static": 0.6, "dynamic": 0.5, "torsional": 0.005,
-                      "rolling": 0.0001}, "restitution": 0.1, "contact": {"stiffness": 1e5, "damping": 50}}}
+                      "rolling": 0.0001}, "restitution": 0.1, "contact": {"stiffness": 1e5, "damping": 50},
+                      "margin": 0.001, "mujoco": {"condim": 3, "solimp": [0.9, 0.95, 0.001]},
+                      "vsim": {"roughness": 0.2}}}
 ```
 
 | Field | Value | Default | Meaning |
@@ -432,6 +436,12 @@ node floats) or an anchor:
 | `restitution` | 0 … 1 | converter's | bounce |
 | `contact.stiffness` | ≥ 0, N/m | converter's | soft-contact spring |
 | `contact.damping` | ≥ 0, N·s/m | converter's | soft-contact damper |
+| `margin` | ≥ 0, m | converter's | distance at which contact starts |
+| `mujoco.condim` | `1`, `3`, `4`, `6` | MuJoCo's | MuJoCo only: contact dimensions (`1` no friction, `3` sliding, `4` + torsional, `6` + rolling) |
+| `mujoco.solimp` | 3 to 5 numbers | MuJoCo's | MuJoCo only: contact impedance |
+| `mujoco.solref` | 2 numbers | MuJoCo's | MuJoCo only: contact reference, either form |
+| `mujoco.priority` | integer | MuJoCo's | MuJoCo only: which shape's numbers a contact takes |
+| `vsim.roughness` | ≥ 0 | VSim's | VSim only: material roughness |
 | `elastic.youngs_modulus` * | ≥ 0, Pa | — | stiffness of a deformable body |
 | `elastic.poisson_ratio` * | (−1, 0.5) | — | lateral strain ratio |
 | `elastic.damping` | ≥ 0 | — | internal damping |
@@ -442,9 +452,34 @@ node floats) or an anchor:
 simulator's own default, or the value its converter picks, which the converter **must** report (§11.4).
 
 1. When two shapes touch, the converter's simulator combines their materials by its own rule.
-2. A contact field (`friction`, `restitution`, `contact`) missing from a material, or on a shape with no material,
-   takes the converter's default.
-3. Expressions in a material read only parameters (§3.2).
+2. A contact field (`friction`, `restitution`, `contact`, `margin`, `mujoco`, `vsim`) missing from a material, or
+   on a shape with no material and no `settings.material` (§7.3), takes the converter's default.
+3. Expressions in a material read only parameters (§3.2); `mujoco` fields are literals.
+4. A shape's `mujoco` and `vsim` fields replace its material's field by field.
+5. In MuJoCo, `mujoco.solref` replaces `contact.stiffness` and `contact.damping`, which are reported dropped.
+6. A field under `mujoco` or `vsim` that this spec doesn't list is invalid. A user's own settings go in `user`
+   features (§3.3).
+
+### 7.3 Settings
+
+```json
+"settings": {"material": "pla",
+             "mujoco": {"integrator": "implicitfast", "joint": {"solreflimit": [0.02, 1]},
+                        "coupling": {"solref": [0.004, 1], "solimp": [0.999, 0.999, 0.001]}}}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `material` | material name (§7.1) | none | the material of collision shapes that name none |
+| `mujoco.integrator` | `Euler`, `RK4`, `implicit`, `implicitfast` | MuJoCo's | MuJoCo only: the integrator |
+| `mujoco.joint` | as a joint's `mujoco` (§7.2) | none | MuJoCo only: every joint's limit settings, under its own |
+| `mujoco.coupling.solref` | 2 numbers | `[0.004, 1]` | MuJoCo only: how stiffly a coupling holds its ratio |
+| `mujoco.coupling.solimp` | 3 to 5 numbers | `[0.999, 0.999, 0.001]` | MuJoCo only: a coupling's impedance |
+
+1. Only the space being converted counts: an imported space's `settings` are ignored.
+2. Nothing overrides `mujoco.integrator`; a joint's own `mujoco` fields replace `mujoco.joint`'s field by field.
+3. Settings are part of the space and its hash (§12). Scene settings (timestep, solver, gravity, fluid, the floor's
+   contacts) are not: they belong to whatever loads the robot.
 
 ### 7.2 Edge types
 
@@ -497,6 +532,8 @@ first; joint *k*'s axis is expressed in the frame after joints 1 … k−1.
 | `dynamics.friction` | ≥ 0 | the drive's, else `0` | dry friction |
 | `dynamics.armature` | ≥ 0 | the drive's, else `0` | rotor inertia |
 | `initial` | a number; spherical: an axis-angle 3-vector; universal: two numbers | — | start position; a graph edge **may** override it (§10) |
+| `mujoco.solreflimit` | 2 numbers | `settings.mujoco.joint`'s, else MuJoCo's | MuJoCo only: limit reference |
+| `mujoco.solimplimit` | 3 to 5 numbers | `settings.mujoco.joint`'s, else MuJoCo's | MuJoCo only: limit impedance |
 
 1. A driven joint takes `axis`, `limit` and `dynamics` from its driver's drive, field by field, wherever it states
    none.
@@ -756,18 +793,21 @@ The sidecar is JSON:
 5. It writes `touch` sensors and `torque` drives. A joint's `effort` and `velocity` go on its `<limit>`, so only when
    it has a limit; unstated ones are 3.4e38, reported as a default. On a joint with no limit, stated ones are
    dropped and reported. VSim never collides a joint's two links.
-6. Other sensors and controls, sensor noise, `time_constant`, `spring_ref`, friction, restitution, contact, colours,
-   textures, ellipsoids, collision groups, exclusions between non-adjacent links and
-   deformables are dropped and reported. A mesh collides as its convex hull (reported when `convex` asks for more),
+6. Other sensors and controls, sensor noise, `time_constant`, `spring_ref`, friction, restitution, contact,
+   `vsim` settings (all set through VSim's API), `mujoco` settings, colours, textures, ellipsoids, collision groups,
+   exclusions between non-adjacent links and deformables are dropped and reported. A mesh collides as its convex hull (reported when `convex` asks for more),
    and is referenced by absolute path, not copied.
 7. VSim has no true cylinder: it builds one as a capsule of the same radius and length (caps included in its mass
    and contacts), reported as an emulation.
 8. A coupling is a `<mimic>` (`joint`, `multiplier`, `offset`) on its follower, whose drive is written as on any joint.
+9. A link's `<miscellaneous contactOffset>` is the largest `margin` of its shapes, reported as emulated when they
+   differ.
 
 ### 11.6 MJCF
 
-1. The MJCF converter writes the robot alone (no floor, light or `<option>`), with the VSim converter's links as
-   bodies and their frames parallel to the base node's.
+1. The MJCF converter writes the robot alone (no floor or light, and an `<option>` only for
+   `settings.mujoco.integrator`), with the VSim converter's links as bodies and their frames parallel to the base
+   node's.
 2. Joints in series get stage bodies, as in VSim (`mujoco:stage_mass`, `mujoco:stage_inertia`). The two
    links they join get a contact exclusion, unless the edge says `collide: true`.
 3. A floating base has a `<freejoint/>`; an anchored one hangs on the world through its anchor's joints.
@@ -775,9 +815,9 @@ The sidecar is JSON:
 5. Shapes keep their kind (a cylinder is a cylinder); MuJoCo collides a mesh's convex hull.
 6. When any friction is stated, all three of MuJoCo's coefficients are written: sliding (`dynamic`, or `static` when
    there is no `dynamic`), `torsional` and `rolling`, MuJoCo's default for each unstated one. A `static` that
-   differs from `dynamic` is reported. `condim`, which decides whether MuJoCo uses `torsional` and `rolling`, is the
-   task's setting and isn't written. Soft contact is `solref` (stiffness and damping), which needs both: one alone is dropped
-   and reported.
+   differs from `dynamic` is reported. Soft contact is `solref` (stiffness and damping), which needs both: one alone
+   is dropped and reported. `margin` and the `mujoco` settings are written as given on the geom (on the joint for
+   `solreflimit`, `solimplimit`); `mujoco.solref` replaces the stiffness and damping, which are reported.
 7. Drives on joints: `torque` is a `<motor>` with `gear`, `position` a `<position>` with `kp` and `kv` (`kd`, else
    0), and `velocity` a `<velocity>` whose `kv` is `kp`. A `position` or `velocity` drive's action is its target, so
    MuJoCo's gear stays 1. `action_range` is `ctrlrange` and `effort` the joint's `actuatorfrcrange`. Joint `dynamics`
@@ -787,11 +827,12 @@ The sidecar is JSON:
 9. Collision exclusions are written as `<exclude>`, except between a body and its parent where MuJoCo already skips
    them. It doesn't skip a base welded to the world and that base's jointed children.
 10. `velocity` limits, `time_constant`, other controls, a `position` or `velocity` drive without `kp`, `ki`, `kd` on
-    a `velocity` drive, a `gear` other than 1 on a `position` or `velocity` drive, sensor noise, restitution, textures, collision groups,
-    other sensors and deformables are dropped and reported.
+    a `velocity` drive, a `gear` other than 1 on a `position` or `velocity` drive, sensor noise, restitution, `vsim`
+    settings, textures, other sensors and deformables are dropped and reported.
 11. A coupling is an `<equality>` `<joint>`: `joint1` the follower, `joint2` the leader,
-    `polycoef="offset ratio 0 0 0"`. The follower's drive is written as on any joint. The coupling's stiffness is `solref="0.004 1"
-    solimp="0.999 0.999 0.001"`, stiffer than MuJoCo's default, reported as a default.
+    `polycoef="offset ratio 0 0 0"`. The follower's drive is written as on any joint. The coupling's stiffness is
+    `settings.mujoco.coupling`; unset fields are `solref="0.004 1" solimp="0.999 0.999 0.001"`, stiffer than
+    MuJoCo's default, reported as a default.
 12. A tendon is a `<fixed>` or `<spatial>`: `damping`, `limit` as `range`, and, when `stiffness` isn't 0,
     `stiffness` with `springlength` `"0 rest_length"` (spatial, so it only pulls) or `"rest_length"` (fixed). MuJoCo
     applies the damping even while a cord is slack. A fixed tendon adds up the `coef`s of a joint listed more than
@@ -807,6 +848,10 @@ The sidecar is JSON:
 16. A slider-crank is only an actuator, with `cranksite`, `slidersite` and `cranklength`. Its two sites are always
     written. Its drive is written as in 14, with force limits of ±`effort` when set. Where the rod can't reach,
     MuJoCo puts the pin level with the crank.
+17. When the space has collision groups, every collision geom gets `contype` and `conaffinity`: bit 0 is `world`
+    (MuJoCo's default scene geom, 1 and 1, collides as `world`), `default` has bit 1 and every bit in its affinity,
+    and each group has a bit of its own and the bits of the groups it lists in its affinity. More than 30 groups are
+    refused.
 
 ### 11.7 URDF
 
@@ -823,7 +868,8 @@ The sidecar is JSON:
    friction or contact; if its shapes differ, that is reported as emulated) and a `<mujoco><compiler>` that keeps
    visuals, fixed links and mesh paths.
 6. Joint stiffness is reported as emulated, since only Gazebo reads it. Armature, action ranges, `time_constant`,
-   other controls, sensors other than `touch`, sensor noise, restitution, textures, ellipsoids, collision groups,
+   other controls, sensors other than `touch`, sensor noise, restitution, `margin`, `mujoco` and `vsim` settings,
+   textures, ellipsoids, collision groups,
    exclusions between non-adjacent links, torsional and rolling friction, a `dynamic` that differs from `static`, a
    collision mesh's `convex` (the loader decides) and deformables are dropped and reported.
 7. Loaders are taken to skip collisions between a joint's two links, as MuJoCo and VSim do.

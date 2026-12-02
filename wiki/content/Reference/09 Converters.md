@@ -111,21 +111,24 @@ What this is → [[VSim converter]]
 5. It writes `touch` sensors and `torque` drives. A joint's `effort` and `velocity` go on its `<limit>`, so only when
    it has a limit; unstated ones are 3.4e38, reported as a default. On a joint with no limit, stated ones are
    dropped and reported. VSim never collides a joint's two links.
-6. Other sensors and controls, sensor noise, `time_constant`, `spring_ref`, friction, restitution, contact, colours,
-   textures, ellipsoids, collision groups, exclusions between non-adjacent links and
-   deformables are dropped and reported. A mesh collides as its convex hull (reported when `convex` asks for more),
+6. Other sensors and controls, sensor noise, `time_constant`, `spring_ref`, friction, restitution, contact,
+   `vsim` settings (all set through VSim's API), `mujoco` settings, colours, textures, ellipsoids, collision groups,
+   exclusions between non-adjacent links and deformables are dropped and reported. A mesh collides as its convex hull (reported when `convex` asks for more),
    and is referenced by absolute path, not copied.
 7. VSim has no true cylinder: it builds one as a capsule of the same radius and length (caps included in its mass
    and contacts), reported as an emulation.
 8. A coupling is a `<mimic>` (`joint`, `multiplier`, `offset`) on its follower, whose drive is written as on any joint.
+9. A link's `<miscellaneous contactOffset>` is the largest `margin` of its shapes, reported as emulated when they
+   differ.
 
 ### 11.6 MJCF
 <!-- wiki -->
 What this is → [[MJCF converter]]
 <!-- /wiki -->
 
-1. The MJCF converter writes the robot alone (no floor, light or `<option>`), with the VSim converter's links as
-   bodies and their frames parallel to the base node's.
+1. The MJCF converter writes the robot alone (no floor or light, and an `<option>` only for
+   `settings.mujoco.integrator`), with the VSim converter's links as bodies and their frames parallel to the base
+   node's.
 2. Joints in series get stage bodies, as in VSim (`mujoco:stage_mass`, `mujoco:stage_inertia`). The two
    links they join get a contact exclusion, unless the edge says `collide: true`.
 3. A floating base has a `<freejoint/>`; an anchored one hangs on the world through its anchor's joints.
@@ -133,9 +136,9 @@ What this is → [[MJCF converter]]
 5. Shapes keep their kind (a cylinder is a cylinder); MuJoCo collides a mesh's convex hull.
 6. When any friction is stated, all three of MuJoCo's coefficients are written: sliding (`dynamic`, or `static` when
    there is no `dynamic`), `torsional` and `rolling`, MuJoCo's default for each unstated one. A `static` that
-   differs from `dynamic` is reported. `condim`, which decides whether MuJoCo uses `torsional` and `rolling`, is the
-   task's setting and isn't written. Soft contact is `solref` (stiffness and damping), which needs both: one alone is dropped
-   and reported.
+   differs from `dynamic` is reported. Soft contact is `solref` (stiffness and damping), which needs both: one alone
+   is dropped and reported. `margin` and the `mujoco` settings are written as given on the geom (on the joint for
+   `solreflimit`, `solimplimit`); `mujoco.solref` replaces the stiffness and damping, which are reported.
 7. Drives on joints: `torque` is a `<motor>` with `gear`, `position` a `<position>` with `kp` and `kv` (`kd`, else
    0), and `velocity` a `<velocity>` whose `kv` is `kp`. A `position` or `velocity` drive's action is its target, so
    MuJoCo's gear stays 1. `action_range` is `ctrlrange` and `effort` the joint's `actuatorfrcrange`. Joint `dynamics`
@@ -145,11 +148,12 @@ What this is → [[MJCF converter]]
 9. Collision exclusions are written as `<exclude>`, except between a body and its parent where MuJoCo already skips
    them. It doesn't skip a base welded to the world and that base's jointed children.
 10. `velocity` limits, `time_constant`, other controls, a `position` or `velocity` drive without `kp`, `ki`, `kd` on
-    a `velocity` drive, a `gear` other than 1 on a `position` or `velocity` drive, sensor noise, restitution, textures, collision groups,
-    other sensors and deformables are dropped and reported.
+    a `velocity` drive, a `gear` other than 1 on a `position` or `velocity` drive, sensor noise, restitution, `vsim`
+    settings, textures, other sensors and deformables are dropped and reported.
 11. A coupling is an `<equality>` `<joint>`: `joint1` the follower, `joint2` the leader,
-    `polycoef="offset ratio 0 0 0"`. The follower's drive is written as on any joint. The coupling's stiffness is `solref="0.004 1"
-    solimp="0.999 0.999 0.001"`, stiffer than MuJoCo's default, reported as a default.
+    `polycoef="offset ratio 0 0 0"`. The follower's drive is written as on any joint. The coupling's stiffness is
+    `settings.mujoco.coupling`; unset fields are `solref="0.004 1" solimp="0.999 0.999 0.001"`, stiffer than
+    MuJoCo's default, reported as a default.
 12. A tendon is a `<fixed>` or `<spatial>`: `damping`, `limit` as `range`, and, when `stiffness` isn't 0,
     `stiffness` with `springlength` `"0 rest_length"` (spatial, so it only pulls) or `"rest_length"` (fixed). MuJoCo
     applies the damping even while a cord is slack. A fixed tendon adds up the `coef`s of a joint listed more than
@@ -165,6 +169,10 @@ What this is → [[MJCF converter]]
 16. A slider-crank is only an actuator, with `cranksite`, `slidersite` and `cranklength`. Its two sites are always
     written. Its drive is written as in 14, with force limits of ±`effort` when set. Where the rod can't reach,
     MuJoCo puts the pin level with the crank.
+17. When the space has collision groups, every collision geom gets `contype` and `conaffinity`: bit 0 is `world`
+    (MuJoCo's default scene geom, 1 and 1, collides as `world`), `default` has bit 1 and every bit in its affinity,
+    and each group has a bit of its own and the bits of the groups it lists in its affinity. More than 30 groups are
+    refused.
 
 ### 11.7 URDF
 <!-- wiki -->
@@ -184,7 +192,8 @@ What this is → [[URDF converter]]
    friction or contact; if its shapes differ, that is reported as emulated) and a `<mujoco><compiler>` that keeps
    visuals, fixed links and mesh paths.
 6. Joint stiffness is reported as emulated, since only Gazebo reads it. Armature, action ranges, `time_constant`,
-   other controls, sensors other than `touch`, sensor noise, restitution, textures, ellipsoids, collision groups,
+   other controls, sensors other than `touch`, sensor noise, restitution, `margin`, `mujoco` and `vsim` settings,
+   textures, ellipsoids, collision groups,
    exclusions between non-adjacent links, torsional and rolling friction, a `dynamic` that differs from `static`, a
    collision mesh's `convex` (the loader decides) and deformables are dropped and reported.
 7. Loaders are taken to skip collisions between a joint's two links, as MuJoCo and VSim do.

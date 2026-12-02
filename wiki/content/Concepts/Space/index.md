@@ -32,6 +32,7 @@ parts, and one rule:
   - [[Concepts/Space/Hyperedge types/index|Hyperedge types]]: couplings and tendons spanning several parts.
   - [[Parameters]]: knobs for the whole space, and named groups of types.
   - [[Materials]]: density, friction, contact.
+  - [[Settings]]: simulator settings for the whole space.
   - [[Collision]] and [[Constraints]]: who touches whom, and rules every robot keeps.
   - [[Imports]] and [[Assets]]: other spaces and files this one uses.
 - **Sharing.** A space can be shared alone (a catalogue), with one graph (a robot and its catalogue), or a graph can
@@ -54,6 +55,7 @@ parts, and one rule:
 - [[Concepts/Space/Hyperedge types/index|Hyperedge types]]: couplings, tendons, linkages
 - [[Parameters]]: space-wide features and groups
 - [[Materials]]: density, friction, contact
+- [[Settings]]: simulator settings
 - [[Collision]]: collision groups and exclusions
 - [[Constraints]]: rules every graph keeps
 - [[Imports]]: using another space's types
