@@ -17,6 +17,7 @@ cdrf convert examples/walker.cdrf --to mjcf -o out/walker.xml
 | `cdrf check F` | schema check and full validation; prints one problem per line with its JSON Pointer, and nothing when the file is valid |
 | `cdrf hash F` | prints the [[Space hash]]; with a graph, also whether the hash it names matches |
 | `cdrf convert F --to vsim\|mjcf\|urdf [-o OUT] [--strict]` | writes the simulator file and its [[Sidecar]], and says how much the sidecar reports. MJCF and URDF also copy meshes beside the file; VSim points to them by absolute path. `OUT` defaults to the input's path with the extension `.vsim`, `.xml` or `.urdf` |
+| `cdrf import F [-o OUT] [--name NAME]` | reads a MuJoCo (`.xml`) or URDF (`.urdf`) robot into a starting `.cdrf` (see [[Importers]]) and lists what it left out. The MJCF importer needs `mujoco` (`pip install cdrf[mjcf]`). `OUT` defaults to the input with `.cdrf`; `NAME`, the space's name, to `import/<model name>` |
 | `cdrf inspect F` | a plain-text summary: parameters, node, edge and hyperedge types and their free features; then the graph's nodes, edges and hyperedges, total mass, and joint DoFs (edges and anchors; a floating base's six aren't counted) |
 
 A problem line looks like `/graph/edges/e2/parent_port: node 'l1' (Knee) has no port 'tip'`: the pointer says

@@ -7,7 +7,7 @@ How to do things with CDRF: check and convert files, use it from Python, write a
 between CDRF and codesigner.
 
 ## Contains
-- [[Command line]]: `cdrf check`, `hash`, `convert`, `inspect`
+- [[Command line]]: `cdrf check`, `hash`, `convert`, `inspect`, `import`
 - [[Python API]]: read, validate, resolve, convert
 - [[Writing a space]]: a space of your own, step by step
 - [[Codesigner]]: exporting libraries, `.cdrf` bodies, the File library

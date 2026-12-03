@@ -23,6 +23,7 @@ Every CDRF term, one line each, linked to its page.
 | **Graph** | graph | one robot drawn from a space. See [[Concepts/Graph/index\|Graph]] |
 | **Hyperedge** | graph | one coupling, tendon or linkage in a robot. See [[Hyperedges]] |
 | **Hyperedge type** | space | an element spanning several nodes or edges. See [[Concepts/Space/Hyperedge types/index\|Hyperedge types]] |
+| **Importer** | converter | reads an existing robot file once into a starting `.cdrf`. See [[Importers]] |
 | **Material** | space | density, friction and contact properties. See [[Materials]] |
 | **Node** | graph | one part in a robot. See [[Nodes]] |
 | **Node type** | space | a kind of part. See [[Concepts/Space/Node types/index\|Node types]] |

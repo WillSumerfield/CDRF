@@ -21,6 +21,7 @@ walker.cdrf ──read──▶ Document ──resolve──▶ Resolved ──l
 - **[[Layout]].** Converters that need a tree pick a base and lay the graph out from it.
 - **[[Pipeline/Converters/index|Converters]].** Each writes one simulator's file and a [[Sidecar]] reporting what
   it couldn't hold.
+- **[[Importers]].** The other way, once: a MuJoCo or URDF robot to a starting `.cdrf`.
 - **[[Space hash]].** Alongside: how a space's identity is computed, so a graph can name exactly the space it
   came from.
 
@@ -31,6 +32,7 @@ Conversion is one way at runtime: an importer starts a CDRF file once, and no ru
 - [[Layout]]: a graph to a tree
 - [[Space hash]]: a space's identity
 - [[Pipeline/Converters/index|Converters]]: VSim, MJCF, URDF
+- [[Importers]]: an existing robot to a starting CDRF file
 
 ## Relates To
 - [[index|CDRF Wiki]]: parent
