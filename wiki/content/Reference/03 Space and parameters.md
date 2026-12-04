@@ -86,6 +86,11 @@ Space-wide features (§3.3). A free parameter takes one value per graph, set in 
 "parameters": {"scale": {"type": "real", "min": 0.5, "max": 2, "default": 1},
                "limb": {"type": "group", "value": ["Knee", "re:^Cap/.*"]}}
 ```
+
+A parameter of type `tree` is also always fixed. Its `value` is a node `[type, child, …]`: a node type's name, then
+each child a node or `null`, so a tree of node types such as `["Hip", ["Knee", ["Foot"]], null, ["Toe"]]`. Every
+name **must** be a node type. CDRF gives the shape no meaning; a profile may (§14). Neither a group nor a tree is a
+value: no expression reads one, and a graph sets neither.
 <!-- wiki -->
 
 ## Relates To

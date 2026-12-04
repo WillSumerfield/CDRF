@@ -923,8 +923,8 @@ def _resolve(doc: Document, search: Iterable = (), check_space: bool = True) -> 
         params[q] = f.value if f.fixed else (g.parameters or {}).get(q, f.default)
     for q, v in (g.parameters or {}).items():
         w = pointer("graph", "parameters", q)
-        if q in reg.groups:
-            rep.add(w, f"{q!r} is a group, not a value")
+        if q in reg.groups or q in reg.trees:
+            rep.add(w, f"{q!r} is a {'group' if q in reg.groups else 'tree'}, not a value")
         elif q not in reg.parameters:
             rep.add(w, f"no parameter {q!r}")
         elif reg.parameters[q][0].fixed:

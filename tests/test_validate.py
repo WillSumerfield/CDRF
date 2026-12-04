@@ -6,6 +6,7 @@ import shutil
 import pytest
 
 import cdrf
+from cdrf.model import encode
 from cdrf_testutil import FIXTURES, coupled, make, messages, walker, gripper  # noqa: F401 (fixtures)
 
 
@@ -102,6 +103,26 @@ def test_where_filter(walker):
     g["nodes"]["f0"]["type"] = "Foot/Ball"
     msg = messages(cdrf.validate(make(walker["space"], g)))
     assert "`where`" in msg and "/graph/edges/e4" in msg and "/graph/edges/e2" not in msg
+
+
+def test_a_tree_names_only_node_types(walker):
+    walker["space"]["parameters"]["limb"] = {"type": "tree", "value": ["Knee", ["Knee", None, ["Hand"]], None]}
+    assert "tree 'limb': no node type 'Hand'" in messages(cdrf.validate(make(walker["space"])))
+
+
+def test_a_graph_sets_no_tree(walker):
+    walker["space"]["parameters"]["limb"] = {"type": "tree", "value": ["Knee"]}
+    g = graph_of(walker)
+    g.setdefault("parameters", {})["limb"] = 1
+    assert "'limb' is a tree, not a value" in messages(cdrf.validate(make(walker["space"], g)))
+
+
+def test_a_tree_round_trips(walker):
+    tree = ["Knee", ["Knee", None, ["Knee"]], None]
+    walker["space"]["parameters"]["limb"] = {"type": "tree", "value": tree}
+    doc = make(walker["space"], graph_of(walker))
+    assert cdrf.validate(doc) == []
+    assert encode(doc.space)["parameters"]["limb"]["value"] == tree
 
 
 HYPER_RULES = {

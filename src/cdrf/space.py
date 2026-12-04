@@ -45,6 +45,7 @@ class Registry:
     materials: dict[str, tuple] = field(default_factory=dict)
     parameters: dict[str, tuple[Feature, Ctx]] = field(default_factory=dict)
     groups: dict[str, tuple[Feature, Ctx]] = field(default_factory=dict)
+    trees: dict[str, tuple[Feature, Ctx]] = field(default_factory=dict)
     collision_groups: dict[str, tuple] = field(default_factory=dict)
     ctxs: list[Ctx] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)
@@ -241,7 +242,7 @@ def _load(space: Space, base: Optional[Path], search: list) -> Registry:
             for name, v in (getattr(s, attr) or {}).items():
                 table[ctx.q(name)] = (v, ctx)
         for name, p in (s.parameters or {}).items():
-            (reg.groups if p.type == "group" else reg.parameters)[ctx.q(name)] = (p, ctx)
+            {"group": reg.groups, "tree": reg.trees}.get(p.type, reg.parameters)[ctx.q(name)] = (p, ctx)
         for name, g in ((s.collision.groups if s.collision else None) or {}).items():
             reg.collision_groups[ctx.q(name)] = (g, ctx)
 

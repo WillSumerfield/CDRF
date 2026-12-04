@@ -17,9 +17,9 @@ _COMBOS = 256  # pattern combinations evaluated per edge type at defaults
 def _feature_problems(reg: Registry, rep: Report) -> None:
     for ctx in reg.ctxs:
         s = ctx.space
-        visible = {l for q in list(reg.parameters) + list(reg.groups) if (l := ctx.local(q)) is not None}
+        visible = {l for q in [*reg.parameters, *reg.groups, *reg.trees] if (l := ctx.local(q)) is not None}
         for name, f in (s.parameters or {}).items():
-            if f.type != "group" and (m := domain_problem(f, f.value if f.fixed else f.default)):
+            if f.type not in ("group", "tree") and (m := domain_problem(f, f.value if f.fixed else f.default)):
                 rep.add(ctx.where + pointer("parameters", name), m)
         for kind in ("node_types", "edge_types", "hyperedge_types"):
             for tname, t in (getattr(s, kind) or {}).items():
@@ -61,6 +61,17 @@ def space_problems(reg: Registry) -> list[Problem]:
     for q, (g, ctx) in reg.groups.items():
         if not any(reg.quiet_match(ctx, g.value, k) for k in ("node", "edge", "hyperedge")):
             rep.add(ctx.where + pointer("parameters", ctx.local(q)), f"group {ctx.local(q)!r} matches nothing")
+
+    def tree_names(node):
+        yield node[0]
+        for child in node[1:]:
+            if child is not None:
+                yield from tree_names(child)
+
+    for q, (t, ctx) in reg.trees.items():
+        for name in sorted(set(tree_names(t.value))):
+            if ctx.q(name) not in reg.node_types:
+                rep.add(ctx.where + pointer("parameters", ctx.local(q)), f"tree {ctx.local(q)!r}: no node type {name!r}")
 
     defaults: dict = {}
 

@@ -13,12 +13,15 @@ walker's `scale` grows or shrinks its torso; a robot sets it once.
                "feet":  {"type": "group", "value": ["re:^Foot/.*"]}}
 ```
 
-`feet` is a different kind of parameter: a **group**, a named list of [[Patterns]] used as `@feet`.
+`feet` is a different kind of parameter: a **group**, a named list of [[Patterns]] used as `@feet`. A **tree** is
+another: nested lists of node types, such as a starting limb `["Hip", ["Knee", ["Foot"]]]`.
 
 ## Details
 - **Free parameters** take one value per graph, in `graph.parameters`; missing ones take their `default`.
 - **Groups** are always fixed. Their `value` is a list of patterns, and `@name` anywhere a pattern goes means all of
   them.
+- **Trees** are always fixed. Their `value` is `[type, child, …]`, each child a tree or `null`; every name is a node
+  type. CDRF gives the shape no meaning; the [[Chain profile]] reads a child per out port.
 - **Read by name.** Any [[Expressions|expression]] in the space can read a parameter by its bare name (`scale`).
 - **Imported** parameters are `alias:name`, set in a graph as `"acme:scale"`.
 - **`codesigner:`** parameters configure codesigner's File library; see [[Chain profile]].

@@ -77,7 +77,7 @@ A feature is declared in an element's `features` object (in `parameters` for the
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `type` **req** | `real`, `integer`, `bool`, `enum`, `string`, `anchor` (and `group`, parameters only, §5) | — | the feature's type |
+| `type` **req** | `real`, `integer`, `bool`, `enum`, `string`, `anchor` (and `group`, `tree`, parameters only, §5) | — | the feature's type |
 | `value` | in the domain | — | **fixed**: the value everywhere; a graph **must not** set it |
 | `default` | in the domain | — | **free**: the value when the graph sets none |
 | `min`, `max` | numbers; `real` and `integer` only | unbounded | inclusive bounds |

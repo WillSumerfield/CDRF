@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import json
 from collections import Counter
 from importlib import import_module
 from pathlib import Path
@@ -92,7 +93,9 @@ def _inspect(args) -> int:
         print(f"{label}:")
         for name, t in types.items():
             if label == "parameters":
-                print(f"  {name}: {'group ' + ' '.join(t.value) if t.type == 'group' else _feature(t)}")
+                shown = {"group": lambda: "group " + " ".join(t.value),
+                         "tree": lambda: "tree " + json.dumps(t.value)}.get(t.type, lambda: _feature(t))()
+                print(f"  {name}: {shown}")
                 continue
             print(f"  {name}")
             for f, d in (t.features or {}).items():
