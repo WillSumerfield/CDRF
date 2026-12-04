@@ -6,10 +6,10 @@ tags: [leaf]
 
 ## Summary
 Any CDRF space can describe any robot, but a tool that searches designs needs a smaller world to search. The chain
-profile is that world: a torso with numbered slots, and on each slot at most one unbranched chain of parts. A space that keeps
+profile is that world: a torso with numbered slots, and on each slot at most one tree of parts. A space that keeps
 these rules can be dropped into codesigner's File library and searched with no Python written.
 
-A chain-profile robot reads like a list per slot (an illustration; the walker isn't one, since its slots aren't
+A chain-profile robot reads like a tree per slot (an illustration; the walker isn't one, since its slots aren't
 `s0`, `s1` and its feet are driven by their parent):
 
 ```
@@ -24,12 +24,14 @@ torso ─ s0: Hip → Knee → Knee → Foot
   ports, in order, are its **out ports**.
 - **Kinds.** A **cap** has no out port and isn't driven (an end piece). An **effector** is entered on joints its
   own drives turn (a motorised joint). A **connector** is entered rigidly and has an out port (a spacer).
-- **Orientation.** A child with orientation `k` hangs on its parent's k-th out port; on a slot it is 0. Where two
-  edge types join the same pair at the same port, the first declared wins.
+- **Trees.** A module holds at most one child on each out port and may fill several. Where two edge types join the
+  same pair at the same port, the first declared wins.
 - **Values.** A module's free features are `real`s with `min` and `max`: one search value per node, or per type
   when `shared`.
-- **Node ids** are `torso` and `s<slot>d<depth>`, so `s1d2` is the third part on slot 1.
-- **Optional parameters** for codesigner: `codesigner:max_depth` (parts per chain, default 4),
+- **Node ids** are `torso`, and `s<slot>` plus `_<k>` per step down, `k` the out port: `s1_0_0` is the third part
+  on slot 1 when each hangs on its parent's first out port.
+- **Optional parameters** for codesigner: `codesigner:max_depth` (longest root-to-leaf path, default 4),
+  `codesigner:max_modules` (most parts per slot, default `max_depth`),
   `codesigner:default_limb` (the starting limb) and `codesigner:mount_*` (how a task's mount joints are built).
 
 ## Rules
@@ -42,7 +44,7 @@ still be converted. The common reasons (the full list is in the reference):
 - free space parameters other than `codesigner:` ones,
 - slots that take different modules.
 
-A *graph* that branches (two children on one module) is refused as a body; the space itself is fine.
+A *graph* that hangs two children on one out port is refused as a body; the space itself is fine.
 
 ## Reference
 - [[Reference/11 Chain profile|§14 Chain profile]]
