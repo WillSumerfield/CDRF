@@ -51,6 +51,28 @@ def test_a_jointed_arm_on_a_free_base(tmp_path):
     assert m.site_size[m.site("e.touch").id][0] >= 0.04  # the site holds the arm, so it reads its contacts
 
 
+@pytest.mark.parametrize("off_diagonal", [{}, {"ixy": 0.1}, {"ixz": 0.1}, {"iyz": 0.1}, {"ixy": 1e-15}])
+def test_inertia_representation_preserves_the_tensor(off_diagonal, tmp_path):
+    tensor = {"ixx": 2, "iyy": 3, "izz": 4, "ixy": 0, "ixz": 0, "iyz": 0, **off_diagonal}
+    s = arm_space()
+    s["node_types"]["Torso"]["body"]["inertial"] = {"mass": 1, "inertia": tensor}
+    b = mjcf.convert(make(s, arm_graph("Tip")))
+    inertial = ET.fromstring(b.xml).find("worldbody/body[@name='t']/inertial")
+    attr, absent = ("fullinertia", "diaginertia") if off_diagonal else ("diaginertia", "fullinertia")
+    keys = ("ixx", "iyy", "izz", "ixy", "ixz", "iyz") if off_diagonal else ("ixx", "iyy", "izz")
+    assert [float(x) for x in inertial.get(attr).split()] == [tensor[k] for k in keys]
+    assert inertial.get(absent) is None
+    m, _ = _compile(b, tmp_path)
+    rotation = np.empty(9)
+    mujoco.mju_quat2Mat(rotation, m.body_iquat[m.body("t").id])
+    rotation = rotation.reshape(3, 3)
+    compiled = rotation @ np.diag(m.body_inertia[m.body("t").id]) @ rotation.T
+    expected = np.array([[2, tensor["ixy"], tensor["ixz"]],
+                         [tensor["ixy"], 3, tensor["iyz"]],
+                         [tensor["ixz"], tensor["iyz"], 4]])
+    assert compiled == pytest.approx(expected)
+
+
 def test_a_sensed_body_is_its_own_body_welded_on():
     b = mjcf.convert(make(arm_space(), arm_graph("Pad")))
     root = ET.fromstring(b.xml)

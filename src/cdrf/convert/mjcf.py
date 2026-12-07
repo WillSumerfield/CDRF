@@ -259,8 +259,11 @@ def convert(r: Union[Resolved, Document], strict: bool = False, keep_bodies: boo
         if parts:
             mp = M.combine(parts)
             e = M.entries(mp.inertia)
-            full = v(e[k] for k in ("ixx", "iyy", "izz", "ixy", "ixz", "iyz"))
-            return f'<inertial pos="{v(mp.com)}" mass="{f(mp.mass)}" fullinertia="{full}"/>'
+            diagonal = all(e[k] == 0 for k in ("ixy", "ixz", "iyz"))
+            attr = "diaginertia" if diagonal else "fullinertia"
+            keys = ("ixx", "iyy", "izz") if diagonal else ("ixx", "iyy", "izz", "ixy", "ixz", "iyz")
+            inertia = v(e[k] for k in keys)
+            return f'<inertial pos="{v(mp.com)}" mass="{f(mp.mass)}" {attr}="{inertia}"/>'
         if keep_bodies:
             return ""  # massless, as in the source; MuJoCo checks that whatever moves has mass
         feats, where = ((r.edges[t.tree_link[ln][0]].features, f"edges/{t.tree_link[ln][0]}")
