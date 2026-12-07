@@ -1,8 +1,8 @@
 """What the tree converters share (SPEC §11): the report, number formatting and the link tree.
 
-Every tree converter writes the same links: a node joins its tree parent's link across a rigid edge unless it has
-a body and a sensor site (a contact reading is per link, SPEC §11.5), and every link's frame is parallel to the
-base node's. So a body is the same in VSim, MJCF and URDF, link by link.
+Every tree converter writes the same links: a node may join its tree parent's link across a rigid edge when
+`merge_rigid` allows it, unless it has a body and a sensor site (a contact reading is per link, SPEC §11.5).
+Every link's frame is parallel to the base node's. So a body is the same in VSim, MJCF and URDF, link by link.
 """
 from __future__ import annotations
 
@@ -113,6 +113,8 @@ def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("couplin
 
     - `writes`: the kinds of hyperedge this converter writes; the others are reported dropped.
     - `keep`: every node with a body is its own link, even across a rigid edge.
+    - A node with resolved `merge_rigid=False` keeps its own link, with or without a body. Allowing merging
+      never overrides `keep` or a bodied sensor node's separate link.
     """
     lay = r.layout()
     if len(lay.bases) > 1:
@@ -154,7 +156,7 @@ def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("couplin
             continue
         bodied = node.body is not None and bool(node.body.collision or node.body.mass)
         sensed = any(s.sensor is not None for s in node.sites.values())
-        if not e.joints and not (bodied and (sensed or keep)):
+        if not e.joints and node.merge_rigid and not (bodied and (sensed or keep)):
             link_of[n] = link_of[parent]
             links[link_of[n]].append(n)
             continue

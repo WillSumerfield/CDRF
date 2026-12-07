@@ -2135,6 +2135,9 @@
               },
               "features": {
                 "$ref": "#/$defs/values"
+              },
+              "merge_rigid": {
+                "type": "boolean"
               }
             }
           }
@@ -2529,6 +2532,9 @@
               }
             }
           }
+        },
+        "merge_rigid_default": {
+          "type": "boolean"
         }
       }
     }

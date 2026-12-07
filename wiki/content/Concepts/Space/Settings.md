@@ -17,6 +17,9 @@ give, which integrator MuJoCo steps it with. Neither example sets any; this one 
 ```
 
 ## Details
+- **Rigid merging.** `settings.merge_rigid_default` defaults to `true`. Set it to `false` to keep separate named
+  output bodies/links across rigid edges. A graph node's `merge_rigid` overrides that default for its own boundary.
+  This works in VSim, MJCF and URDF; sensor requirements can still keep a body separate when merging is allowed.
 - **Shared settings** are what MuJoCo and VSim both have, so every converter translates them: friction, contact
   stiffness and damping, and `margin` (how far apart contact starts), on [[Materials]]; self-collision, in
   [[Collision]] groups.

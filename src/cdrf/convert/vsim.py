@@ -1,8 +1,8 @@
 """The VSim converter (SPEC §11): one graph as one `.vsim` robot file, plus its sidecar.
 
 VSim builds a tree of links joined by joints, every link's frame parallel to the base's. A link is a node with
-the rigid-edge children merged into it, except a child that has a body and carries a sensor: a VSim contact
-reading is per link, so that child keeps its own. Mass is a density VSim integrates over the collision shapes
+the rigid-edge children merged into it when `merge_rigid` allows, except a child that has a body and carries a
+sensor: a VSim contact reading is per link, so that child keeps its own. Mass is a density VSim integrates over the collision shapes
 when every shape of a link shares one, else the resolved inertial written out. A node with no body on a joint, and
 every stage between joints in series, is a small explicit mass: VSim has no massless links.
 

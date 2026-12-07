@@ -37,6 +37,7 @@ If the file also has a `space`, that is the one, and its name and hash **must** 
 |---|---|---|---|
 | `type` **req** | node type name | — | the kind of part |
 | `features` | name → value | each `default` | free feature values |
+| `merge_rigid` | boolean | `settings.merge_rigid_default`, else `true` | allow this node to merge into its layout parent's output body across a rigid edge (§11.2) |
 
 **Edge:**
 

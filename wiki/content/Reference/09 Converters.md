@@ -49,6 +49,13 @@ What this is → [[Layout]]
 5. The VSim, MJCF and URDF converters today refuse: a cycle; a disconnected graph; an anchored node other than the
    base; a jointed edge entered from its child; a spherical or universal joint.
 
+**Rigid merging.** A node's `merge_rigid` overrides the root space's `settings.merge_rigid_default`, which defaults
+to `true`. `false` **must** keep that node as a separate output body/link named after it, even when it has no body
+or sensor. The parent is the spanning-tree parent selected by layout, not necessarily an edge's declared parent.
+This protects that node's boundary only: descendants may still merge into it. `true` permits merging across a
+rigid edge; it never removes a joint, overrides sensor requirements, or overrides MJCF's `keep_bodies` option.
+All three tree converters honour this policy; it does not change the multi-joint stage layout.
+
 ### 11.3 Anchors
 <!-- wiki -->
 What this is → [[Anchors]]
@@ -102,8 +109,8 @@ What this is → [[VSim converter]]
 <!-- /wiki -->
 
 1. The VSim converter writes a tree of links whose frames are parallel to the base node's.
-2. A node joins its tree parent's link across a rigid edge, unless it has a body and a sensor site (a contact
-   reading is per link); it then hangs on a fixed joint.
+2. A node joins its tree parent's link across a rigid edge when rigid merging is allowed (§11.2), unless it has
+   a body and a sensor site (a contact reading is per link); a separate child hangs on a fixed joint.
 3. A link's mass is a density when all its collision shapes share one and no body in it has an `inertial`, else its
    resolved inertial.
 4. Stages and bodiless links take `vsim:stage_mass` (kg) and `vsim:stage_inertia` (kg·m², isotropic) from the edge

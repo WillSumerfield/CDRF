@@ -69,6 +69,7 @@ What this is → [[Settings]]
 | Field | Value | Default | Meaning |
 |---|---|---|---|
 | `material` | material name (§7.1) | none | the material of collision shapes that name none |
+| `merge_rigid_default` | boolean | `true` | allow nodes to merge into their layout parent's output body across rigid edges; a node's `merge_rigid` overrides this (§10, §11.2) |
 | `mujoco.integrator` | `Euler`, `RK4`, `implicit`, `implicitfast` | MuJoCo's | MuJoCo only: the integrator |
 | `mujoco.joint` | as a joint's `mujoco` (§7.2) | none | MuJoCo only: every joint's limit settings, under its own |
 | `mujoco.coupling.solref` | 2 numbers | `[0.004, 1]` | MuJoCo only: how stiffly a coupling holds its ratio |

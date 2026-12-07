@@ -476,6 +476,7 @@ simulator's own default, or the value its converter picks, which the converter *
 | Field | Value | Default | Meaning |
 |---|---|---|---|
 | `material` | material name (§7.1) | none | the material of collision shapes that name none |
+| `merge_rigid_default` | boolean | `true` | allow nodes to merge into their layout parent's output body across rigid edges; a node's `merge_rigid` overrides this (§10, §11.2) |
 | `mujoco.integrator` | `Euler`, `RK4`, `implicit`, `implicitfast` | MuJoCo's | MuJoCo only: the integrator |
 | `mujoco.joint` | as a joint's `mujoco` (§7.2) | none | MuJoCo only: every joint's limit settings, under its own |
 | `mujoco.coupling.solref` | 2 numbers | `[0.004, 1]` | MuJoCo only: how stiffly a coupling holds its ratio |
@@ -665,6 +666,7 @@ If the file also has a `space`, that is the one, and its name and hash **must** 
 |---|---|---|---|
 | `type` **req** | node type name | — | the kind of part |
 | `features` | name → value | each `default` | free feature values |
+| `merge_rigid` | boolean | `settings.merge_rigid_default`, else `true` | allow this node to merge into its layout parent's output body across a rigid edge (§11.2) |
 
 **Edge:**
 
@@ -745,6 +747,13 @@ Action and observation order are not part of CDRF; consumers map names to indice
 5. The VSim, MJCF and URDF converters today refuse: a cycle; a disconnected graph; an anchored node other than the
    base; a jointed edge entered from its child; a spherical or universal joint.
 
+**Rigid merging.** A node's `merge_rigid` overrides the root space's `settings.merge_rigid_default`, which defaults
+to `true`. `false` **must** keep that node as a separate output body/link named after it, even when it has no body
+or sensor. The parent is the spanning-tree parent selected by layout, not necessarily an edge's declared parent.
+This protects that node's boundary only: descendants may still merge into it. `true` permits merging across a
+rigid edge; it never removes a joint, overrides sensor requirements, or overrides MJCF's `keep_bodies` option.
+All three tree converters honour this policy; it does not change the multi-joint stage layout.
+
 ### 11.3 Anchors
 
 Anchor joints become joints between the world and the base (or between the world and each other anchored node, where
@@ -789,8 +798,8 @@ The sidecar is JSON:
 ### 11.5 VSim
 
 1. The VSim converter writes a tree of links whose frames are parallel to the base node's.
-2. A node joins its tree parent's link across a rigid edge, unless it has a body and a sensor site (a contact
-   reading is per link); it then hangs on a fixed joint.
+2. A node joins its tree parent's link across a rigid edge when rigid merging is allowed (§11.2), unless it has
+   a body and a sensor site (a contact reading is per link); a separate child hangs on a fixed joint.
 3. A link's mass is a density when all its collision shapes share one and no body in it has an `inertial`, else its
    resolved inertial.
 4. Stages and bodiless links take `vsim:stage_mass` (kg) and `vsim:stage_inertia` (kg·m², isotropic) from the edge

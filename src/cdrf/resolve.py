@@ -157,7 +157,8 @@ class RSite:
 
 @dataclass
 class RNode:
-    """One node. `features`: every feature's value; `user`: the user features among them (SPEC §3.3)."""
+    """One node. `features`: every feature's value; `user`: the user features among them (SPEC §3.3).
+    `merge_rigid`: the graph node's permission, else the root space default, else True (SPEC §11.2)."""
     id: str
     type: str
     features: dict
@@ -167,6 +168,7 @@ class RNode:
     drives: dict[str, RDrive]
     body: Optional[RBody]
     anchor: Optional[RAnchor]
+    merge_rigid: bool = True
 
 
 @dataclass
@@ -471,6 +473,7 @@ class Resolver:
         self.settings = {"integrator": mj.integrator if mj else None,
                          "coupling": {k: tuple(v) for k, v in vars(mj.coupling).items() if v is not None}
                          if mj and mj.coupling else {}}
+        self.merge_rigid_default = st.merge_rigid_default if st and st.merge_rigid_default is not None else True
 
     def where(self, ctx: Ctx, *parts) -> str:
         return ctx.where + pointer(*parts)
@@ -957,6 +960,7 @@ def _resolve(doc: Document, search: Iterable = (), check_space: bool = True) -> 
         nt = reg.node_types[n.type][0]
         feats = feature_values(nt.features, n.features, shared.get(n.type), rep, w + "/features")
         nodes[nid] = R.node(nid, n.type, feats, f"node {nid!r}: ")
+        nodes[nid].merge_rigid = n.merge_rigid if n.merge_rigid is not None else R.merge_rigid_default
 
     if g.torso is not None:
         w = pointer("graph", "torso")

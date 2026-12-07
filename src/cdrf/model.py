@@ -442,6 +442,7 @@ class Settings:
     """Space-wide simulator settings (SPEC §7.3)."""
     material: Optional[str] = None
     mujoco: Optional[MujocoSettings] = None
+    merge_rigid_default: Optional[bool] = None
 
 
 @dataclass(frozen=True)
@@ -471,6 +472,7 @@ class Space:
 class Node:
     type: str
     features: Optional[dict] = None
+    merge_rigid: Optional[bool] = None
 
 
 @dataclass(frozen=True)
