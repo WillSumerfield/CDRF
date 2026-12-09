@@ -22,12 +22,13 @@ mjcf.save(mjcf.convert(r), "out/walker.xml") # file + meshes + sidecar
 ## Details
 | Call | Does |
 |---|---|
-| `cdrf.read(path \| text \| dict)` | parse and schema-check, raising `ValidationError` on a broken schema; returns a `Document` (`space`, `graph`, `meta`, `base`) |
+| `cdrf.read(path \| text \| dict)` | parse and schema-check, raising `ValidationError` on a broken schema; returns a `CDRF` (`space`, `graph`, `meta`, `base`) |
 | `cdrf.write(doc)` / `cdrf.save(doc, path)` | to JSON text / to a file, copying its assets beside it |
 | `cdrf.validate(doc, search=())` | every problem, as `Problem` strings with a `pointer`; the graph is checked only once its space is valid |
 | `cdrf.check(doc)` | raise `ValidationError` unless valid |
 | `cdrf.space_hash(space)` | the [[Space hash]] |
 | `cdrf.resolve(doc, search=(), check_space=True)` | a `Resolved`: see [[Resolve]] |
+| `cdrf.resolve_many(docs, search=(), check_space=True)` | a `ResolvedBatch` of graphs of one space; `batch[i]` is a `Resolved`: see [[Resolve]] |
 | `Resolved.layout()` | the tree: see [[Layout]] |
 | `cdrf.convert.<vsim\|mjcf\|urdf>.convert(doc_or_resolved, strict=False)` | a body object with the file text and its sidecar |
 | `cdrf.convert.<…>.save(body, path)` | write the file and `<path>.json`; MJCF and URDF also copy meshes beside it |

@@ -7,7 +7,7 @@ What happens to a CDRF file on its way to a simulator. It is read and checked, *
 out as a tree, and written by a **converter** as a VSim, MJCF or URDF file plus a sidecar.
 
 ```
-walker.cdrf ──read──▶ Document ──resolve──▶ Resolved ──layout──▶ tree ──convert──▶ walker.vsim + walker.vsim.json
+walker.cdrf ──read──▶ CDRF ──resolve──▶ Resolved ──layout──▶ tree ──convert──▶ walker.vsim + walker.vsim.json
                        (schema)     (validity, expressions,       (base, BFS,        (one per simulator)
                                      mass, drive defaults)          cycles)
 ```
