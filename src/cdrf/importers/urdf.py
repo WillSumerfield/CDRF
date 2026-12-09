@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from ..files import ValidationError, read
-from ..model import Document
+from ..model import CDRF
 
 
 def _name(s: str) -> str:
@@ -50,7 +50,7 @@ class _Report:
         self.refusals.append(f"{where}: {what}")
 
 
-def read_urdf(source: Union[str, Path], name: Optional[str] = None) -> tuple[Document, list]:
+def read_urdf(source: Union[str, Path], name: Optional[str] = None) -> tuple[CDRF, list]:
     """Read a URDF robot into a CDRF document whose graph is that robot.
 
     - `source`: a `.urdf` file. Mesh paths are kept relative to it.
@@ -203,7 +203,7 @@ def read_urdf(source: Union[str, Path], name: Optional[str] = None) -> tuple[Doc
         doc["graph"]["hyperedges"] = hyperedges
     from ..files import read as read_doc
     d = read_doc(doc)
-    return Document(d.cdrf, d.meta, d.space, d.graph, path.parent), rep.entries
+    return CDRF(d.cdrf, d.meta, d.space, d.graph, path.parent), rep.entries
 
 
 def _inertial(el: Optional[ET.Element]) -> dict:

@@ -1,4 +1,4 @@
-"""Read and write `.cdrf` files (SPEC §2): JSON in, schema-checked, decoded to `model.Document`; and back."""
+"""Read and write `.cdrf` files (SPEC §2): JSON in, schema-checked, decoded to `model.CDRF`; and back."""
 from __future__ import annotations
 
 import json
@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Union
 
-from .model import Document, decode, encode
+from .model import CDRF, decode, encode
 
 SCHEMA = Path(__file__).parent / "schema" / "cdrf.schema.json"
 
@@ -52,10 +52,10 @@ def schema_problems(data) -> list[Problem]:
     return out
 
 
-def read(source: Union[str, Path, dict]) -> Document:
+def read(source: Union[str, Path, dict]) -> CDRF:
     """Read a `.cdrf` document.
 
-    - `source`: a path, JSON text, or already-parsed JSON. A path sets `Document.base` to its directory.
+    - `source`: a path, JSON text, or already-parsed JSON. A path sets `CDRF.base` to its directory.
 
     Raises `ValidationError` when the JSON breaks the schema. Semantic rules are checked by `validate`.
     """
@@ -71,8 +71,8 @@ def read(source: Union[str, Path, dict]) -> Document:
     problems = schema_problems(data)
     if problems:
         raise ValidationError(problems)
-    doc = decode(Document, data)
-    return doc if base is None else Document(doc.cdrf, doc.meta, doc.space, doc.graph, base)
+    doc = decode(CDRF, data)
+    return doc if base is None else CDRF(doc.cdrf, doc.meta, doc.space, doc.graph, base)
 
 
 def _dump(v, indent: int) -> str:
@@ -86,12 +86,12 @@ def _dump(v, indent: int) -> str:
     return "{\n" + ",\n".join(items) + "\n" + pad + "}"
 
 
-def write(doc: Document) -> str:
+def write(doc: CDRF) -> str:
     """`doc` as JSON text: 2-space indent, arrays of scalars on one line, fields in spec order."""
     return _dump(encode(doc), 0) + "\n"
 
 
-def save(doc: Document, path: Union[str, Path]) -> None:
+def save(doc: CDRF, path: Union[str, Path]) -> None:
     """Write `doc` to `path`, and copy its space's assets from `doc.base` beside it (same relative paths), so the
     folder is whole on its own; a copy already there is overwritten."""
     path = Path(path)

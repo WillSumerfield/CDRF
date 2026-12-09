@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from ..files import ValidationError, read
-from ..model import Document
+from ..model import CDRF
 
 _INTEGRATORS = {0: "Euler", 1: "RK4", 2: "implicit", 3: "implicitfast"}
 _SOLREF = (0.02, 1.0)  # MuJoCo's defaults
@@ -99,7 +99,7 @@ class _Report:
         self.refusals.append(f"{where}: {what}")
 
 
-def read_mjcf(source: Union[str, Path, "mujoco.MjSpec"], name: Optional[str] = None) -> tuple[Document, list]:
+def read_mjcf(source: Union[str, Path, "mujoco.MjSpec"], name: Optional[str] = None) -> tuple[CDRF, list]:
     """Read a MuJoCo robot into a CDRF document whose graph is that robot.
 
     - `source`: an MJCF file, or a `mujoco.MjSpec` (a robot composed in code).

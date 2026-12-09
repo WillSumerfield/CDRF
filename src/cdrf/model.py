@@ -510,7 +510,7 @@ class Graph:
 
 
 @dataclass(frozen=True)
-class Document:
+class CDRF:
     """One `.cdrf` file. `base` is the directory it was read from (assets and imports resolve against it); it is
     not written."""
     cdrf: str = VERSION

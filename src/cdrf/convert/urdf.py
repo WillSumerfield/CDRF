@@ -23,7 +23,7 @@ from typing import Optional, Union
 
 from .. import inertia as M
 from ..frames import I3, Tf
-from ..model import Document, VERSION
+from ..model import CDRF, VERSION
 from ..resolve import Resolved, RJoint, RShape, resolve
 from ._common import (Out, axis_in_base, contact_defaults, f, followers, lost_collisions, mesh_path, mimic,
                       sidecar, stage, tree, v)
@@ -67,7 +67,7 @@ def _origin(T: Tf) -> str:
     return f'<origin xyz="{v(T.p)}" rpy="{v(T.rpy)}"/>'
 
 
-def convert(r: Union[Resolved, Document], strict: bool = False) -> URDFBody:
+def convert(r: Union[Resolved, CDRF], strict: bool = False) -> URDFBody:
     """Convert a resolved graph (or a document, resolved first) to URDF.
 
     - `r`: the graph.
@@ -76,7 +76,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> URDFBody:
     Raises `ValidationError` naming every refusal: a cycle, several components, an anchored node besides the base,
     a jointed edge entered from its child, a joint type URDF has no element for.
     """
-    if isinstance(r, Document):
+    if isinstance(r, CDRF):
         r = resolve(r)
     out = Out(strict)
     t = tree(r, "URDF", out)

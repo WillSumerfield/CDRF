@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Iterable
 
 from .files import Problem, ValidationError, pointer
-from .model import Document, Edge
+from .model import CDRF, Edge
 from .resolve import (Report, Resolver, _Ev, _port_matches, _resolve, domain_problem, feature_values, params_scope,
                       sha256_file)
 from .space import Registry, load
@@ -159,7 +159,7 @@ def space_problems(reg: Registry) -> list[Problem]:
     return rep.problems
 
 
-def validate(doc: Document, search: Iterable = ()) -> list[Problem]:
+def validate(doc: CDRF, search: Iterable = ()) -> list[Problem]:
     """Every problem with `doc`: its space's (if it has one), then its graph's (if it has one and its space is
     valid). Empty when valid.
 
@@ -175,7 +175,7 @@ def validate(doc: Document, search: Iterable = ()) -> list[Problem]:
     return probs
 
 
-def check(doc: Document, search: Iterable = ()) -> None:
+def check(doc: CDRF, search: Iterable = ()) -> None:
     """Raise `ValidationError` unless `doc` is valid."""
     probs = validate(doc, search)
     if probs:

@@ -100,7 +100,7 @@ def test_mesh_mass_follows_the_body_scale():
     data = cdrf.model.encode(cdrf.read(FIXTURES / "palm" / "robot.cdrf"))
     data["graph"]["nodes"]["x"] = {"type": "Block"}
     doc = cdrf.read(data)
-    doc = cdrf.Document(doc.cdrf, doc.meta, doc.space, doc.graph, FIXTURES / "palm")
+    doc = cdrf.CDRF(doc.cdrf, doc.meta, doc.space, doc.graph, FIXTURES / "palm")
     block = cdrf.resolve(doc).nodes["x"].body
     # the 0.04 x 0.02 x 0.01 box at x = 0.02, stretched x2 along x
     # (the STL stores float32, hence the tolerances)

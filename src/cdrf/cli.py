@@ -17,7 +17,7 @@ from pathlib import Path
 
 from .files import Problem, ValidationError, read
 from .hashing import space_hash
-from .model import Document
+from .model import CDRF
 from .resolve import resolve
 from .space import find_space
 from .validate import validate
@@ -120,7 +120,7 @@ def _inspect(args) -> int:
     return 0
 
 
-def _space(doc: Document):
+def _space(doc: CDRF):
     """`doc`'s space, or the one its graph's `path` finds."""
     if doc.space is not None:
         return doc.space

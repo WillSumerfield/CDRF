@@ -20,7 +20,7 @@ from typing import Optional, Union
 
 from .. import inertia as M
 from ..frames import Tf
-from ..model import Document, VERSION
+from ..model import CDRF, VERSION
 from ..resolve import RDrive, Resolved, RHyperedge, RJoint, RNode, RShape, resolve
 from ._common import (Out, axis_in_base, contact_defaults, f, followers, lost_collisions, mesh_path, sidecar,
                       stage, tree, v)
@@ -72,7 +72,7 @@ def _range(lo: float, hi: float) -> str:
     return v((lo - 1e-9 * max(1.0, abs(lo)) if lo == hi else lo, hi))
 
 
-def convert(r: Union[Resolved, Document], strict: bool = False, keep_bodies: bool = False) -> MJCFBody:
+def convert(r: Union[Resolved, CDRF], strict: bool = False, keep_bodies: bool = False) -> MJCFBody:
     """Convert a resolved graph (or a document, resolved first) to MJCF.
 
     - `r`: the graph.
@@ -83,7 +83,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False, keep_bodies: boo
     Raises `ValidationError` naming every refusal: a cycle, several components, an anchored node besides the base,
     a jointed edge entered from its child, a joint type MJCF has no element for.
     """
-    if isinstance(r, Document):
+    if isinstance(r, CDRF):
         r = resolve(r)
     out = Out(strict)
     t = tree(r, "MJCF", out, ("coupling", "fixed_tendon", "spatial_tendon", "slider_crank"), keep_bodies)

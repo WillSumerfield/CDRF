@@ -21,7 +21,7 @@ from ..files import ValidationError, Problem
 from ..frames import I3, Tf, matmul, transpose, rpy_matrix
 from ._common import (Out as _Out, contact_defaults, f as _f, followers, lost_collisions, mesh_path, mimic, stage,
                       tree, v as _v)
-from ..model import Document, VERSION
+from ..model import CDRF, VERSION
 from ..resolve import Resolved, RJoint, RNode, resolve
 
 TARGET = "vsim"
@@ -68,7 +68,7 @@ def _q(R) -> str:
     return _v(Tf(R).quat)
 
 
-def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
+def convert(r: Union[Resolved, CDRF], strict: bool = False) -> VSimBody:
     """Convert a resolved graph (or a document, resolved first) to VSim.
 
     - `r`: the graph.
@@ -77,7 +77,7 @@ def convert(r: Union[Resolved, Document], strict: bool = False) -> VSimBody:
     Raises `ValidationError` naming every refusal: a cycle, several components, an anchored node besides the base,
     a joint VSim has no type for, a jointed edge entered from its child.
     """
-    if isinstance(r, Document):
+    if isinstance(r, CDRF):
         r = resolve(r)
     out = _Out(strict)
     t = tree(r, "VSim", out)

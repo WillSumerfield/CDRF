@@ -13,7 +13,7 @@ from typing import Iterable, Optional, Union
 
 from . import expr as X
 from .files import Problem, pointer, read
-from .model import Document, EdgeType, Feature, HyperedgeType, NodeType, Space, SpaceRef, encode
+from .model import CDRF, EdgeType, Feature, HyperedgeType, NodeType, Space, SpaceRef, encode
 
 
 @dataclass
@@ -174,7 +174,7 @@ def _strings(v) -> Iterable[str]:
             yield from _strings(i)
 
 
-def find_space(ref: SpaceRef, base: Optional[Path], search: Iterable[Path]) -> Optional[Document]:
+def find_space(ref: SpaceRef, base: Optional[Path], search: Iterable[Path]) -> Optional[CDRF]:
     """The document holding the space `ref` names: by `ref.path` (relative to `base`), else the first `.cdrf`
     under `search` with that name and hash."""
     from .hashing import space_hash
