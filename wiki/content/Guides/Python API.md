@@ -30,7 +30,7 @@ mjcf.save(mjcf.convert(r), "out/walker.xml") # file + meshes + sidecar
 | `cdrf.resolve(doc, search=(), check_space=True)` | a `Resolved`: see [[Resolve]] |
 | `cdrf.resolve_many(docs, search=(), check_space=True)` | a `ResolvedBatch` of graphs of one space; `batch[i]` is a `Resolved`: see [[Resolve]] |
 | `Resolved.layout()` | the tree: see [[Layout]] |
-| `cdrf.convert.<vsim\|mjcf\|urdf>.convert(doc_or_resolved, strict=False)` | a body object with the file text and its sidecar |
+| `cdrf.convert.<vsim\|mjcf\|urdf>.convert(doc_or_resolved, strict=False)` | a body object with the file text and its sidecar; VSim also takes `frames="base"\|"joint"` |
 | `cdrf.convert.<…>.save(body, path)` | write the file and `<path>.json`; MJCF and URDF also copy meshes beside it |
 
 Import a converter before using it: `from cdrf.convert import vsim`.

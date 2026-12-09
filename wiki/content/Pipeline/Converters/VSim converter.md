@@ -14,7 +14,9 @@ vsim.save(vsim.convert(doc), "walker.vsim")
 ```
 
 ## Details
-- **Links.** A tree of links with frames parallel to the base node's. A node merges into its tree parent's link
+- **Links.** A tree of links with frames parallel to the base node's. With `frames="joint"`, a link that hangs
+  on an edge takes its parent port's frame instead, rotation included, so joint axes are written as the space
+  states them; the body is the same, but VSim's per-link orientations differ. A node merges into its tree parent's link
   across a rigid edge, unless it has a body and a sensor site, because VSim reads contact per link.
 - **Mass.** A link gets a density when all its collision shapes share one and none of its bodies has an `inertial`,
   else its resolved inertial.
