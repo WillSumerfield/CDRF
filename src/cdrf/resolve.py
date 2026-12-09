@@ -382,8 +382,13 @@ def _plan(x):
         kind, fixed = type(x), {k: getattr(x, k) for k in names if plans[k] is None}
         live = [(k, p) for k, p in plans.items() if p is not None]
         if kind is RBody:
+            shared = x.visual is x.collision  # no visual shapes of its own: a row keeps that
+
             def body(i):
-                b = kind(**fixed, **{k: p(i) for k, p in live})
+                kw = {**fixed, **{k: p(i) for k, p in live}}
+                if shared:
+                    kw["visual"] = kw["collision"]
+                b = kind(**kw)
                 if b.mass is not None and b.mass.mass == 0 and not b.explicit:
                     b.mass = None
                 return b

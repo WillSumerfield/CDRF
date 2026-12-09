@@ -32,10 +32,20 @@ def close(a, b, path="", tol=1e-9):
         assert a == b and type(a) is type(b), (path, a, b)
 
 
-def walkers(n: int, seed: int = 0) -> list:
-    """`n` walkers with random scale, lengths, radius, anchor and foot pattern, sharing one space."""
+def walkers(n: int, seed: int = 0, visuals: bool = True) -> list:
+    """`n` walkers with random scale, lengths, radius, anchor and foot pattern, sharing one space.
+
+    - `visuals`: `False` drops every visual shape, so each body's visual shapes are its collision shapes.
+    """
     rng = random.Random(seed)
     data = json.loads((ROOT / "examples" / "walker.cdrf").read_text())
+    if not visuals:
+        for t in data["space"]["node_types"].values():
+            for b in [t.get("body"), *(o.get("body") for o in t.get("options", {}).values())]:
+                if isinstance(b, dict):
+                    b.pop("visual", None)
+        from cdrf.hashing import space_hash
+        data["graph"]["space"]["hash"] = space_hash(cdrf.read({"cdrf": "1.0", "space": data["space"]}).space)
     space = cdrf.read({"cdrf": "1.0", "space": data["space"]}).space
     out = []
     for _ in range(n):
@@ -142,3 +152,11 @@ def test_evaluate_many_matches_evaluate_row_by_row(text):
         assert i not in errs
         got = vals[i].item() if isinstance(vals[i], np.generic) else vals[i]
         assert got == want and isinstance(got, bool) == isinstance(want, bool)
+
+
+def test_a_view_keeps_visual_shapes_that_are_the_collision_shapes():
+    batch = cdrf.resolve_many(walkers(3, 1, visuals=False))
+    bodies = [(i, n, node.body) for i in range(3) for n, node in batch[i].nodes.items() if node.body is not None]
+    assert bodies
+    for i, n, b in bodies:
+        assert b.visual is b.collision, (i, n)
