@@ -74,8 +74,9 @@ class Tree:
     - `pose`: each node's frame in the base node's frame, every joint at 0.
     - `link_of`: node id → the link it is in.
     - `links`: link → its node ids, head first, in tree order (the base first).
-    - `frames`: link → its frame in the base node's frame (parallel to it).
+    - `frames`: link → its frame in the base node's frame (parallel to it, unless laid out `rotated`).
     - `tree_link`: link (not the base) → `(edge id, parent link)`, the edge it hangs on.
+    - `rotated`: links take their parent port's rotation (see `tree`).
     """
     base: str
     pose: dict[str, Tf]
@@ -83,6 +84,7 @@ class Tree:
     links: dict[str, list[str]]
     frames: dict[str, Tf]
     tree_link: dict[str, tuple[str, str]]
+    rotated: bool = False
 
     def members(self, link: str) -> list[tuple[str, Tf]]:
         """`(node id, node frame in the link frame)` for each node of `link`."""
@@ -106,7 +108,8 @@ class Tree:
         return (self.pose[e.parent] * r.nodes[e.parent].ports[e.parent_port]).R
 
 
-def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("coupling",), keep: bool = False) -> Tree:
+def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("coupling",), keep: bool = False,
+         rotated: bool = False) -> Tree:
     """Lay `r` out as links, refusing what no tree converter builds: several components, a cycle, an anchored node
     besides the base, a jointed edge entered from its child. What none of them writes (compliance, joint
     start positions, drives that act on their own node) is reported dropped.
@@ -115,6 +118,8 @@ def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("couplin
     - `keep`: every node with a body is its own link, even across a rigid edge.
     - A node with resolved `merge_rigid=False` keeps its own link, with or without a body. Allowing merging
       never overrides `keep` or a bodied sensor node's separate link.
+    - `rotated`: a link that hangs on an edge takes the parent port's whole frame, rotation included; else it is
+      parallel to the base, at the parent port (jointed edge) or its node's origin (rigid edge).
     """
     lay = r.layout()
     if len(lay.bases) > 1:
@@ -162,13 +167,15 @@ def tree(r: Resolved, target: str, out: Out, writes: tuple[str, ...] = ("couplin
             continue
         link_of[n], links[n] = n, [n]
         tree_link[n] = (eid, link_of[parent])
-        if e.joints:  # the link sits at the joints, at the parent port
-            port = pose[e.parent] * r.nodes[e.parent].ports[e.parent_port]
+        port = pose[e.parent] * r.nodes[e.parent].ports[e.parent_port]
+        if rotated:
+            frames[n] = port
+        elif e.joints:  # the link sits at the joints, at the parent port
             frames[n] = Tf([row[:] for row in I3], port.p)
         else:
             frames[n] = Tf([row[:] for row in I3], pose[n].p)
     out.check()
-    return Tree(lay.base, pose, link_of, links, frames, tree_link)
+    return Tree(lay.base, pose, link_of, links, frames, tree_link, rotated)
 
 
 def followers(r: Resolved, out: Out) -> dict[str, tuple[str, RHyperedge]]:

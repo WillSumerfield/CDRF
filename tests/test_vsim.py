@@ -93,3 +93,43 @@ def test_fixtures_convert_to_wellformed_xml(path):
     for j in root.iter("joint"):
         assert j.find("parent").get("link") in names and j.find("child").get("link") in names
     assert len(root.findall("link")) == len(root.findall("joint")) + 1
+
+
+def _world(b):
+    """Per link, its frame chained from the XML's joint origins, and its collisions' and joint axes' world frames."""
+    from cdrf.frames import Tf, quat_matrix
+    root = ET.fromstring(b.xml)
+
+    def tf(o):
+        return Tf(quat_matrix(*map(float, o.get("rot").split())), tuple(map(float, o.get("xyz").split())))
+    at = {b.name: Tf()} if not b.fixed else {root.find("link").get("name"): Tf()}
+    axes = {}
+    js = root.findall("joint")
+    while len(at) < len(root.findall("link")):
+        for j in js:
+            p, c = j.find("parent").get("link"), j.find("child").get("link")
+            if p in at and c not in at:
+                at[c] = at[p] * tf(j.find("origin"))
+                if j.find("axis") is not None:
+                    axes[j.get("name")] = at[c].rotate(tuple(map(float, j.find("axis").get("xyz").split())))
+    shapes = {ln: [at[ln] * tf(c.find("origin")) for c in root.findall(f"link[@name='{ln}']/collision")]
+              for ln in at}
+    return at, shapes, axes
+
+
+@pytest.mark.parametrize("example", ["walker", "gripper"])
+def test_joint_frames_build_the_same_body_with_links_at_their_ports(example):
+    r = cdrf.resolve(cdrf.read(ROOT / "examples" / f"{example}.cdrf"))
+    base, joint = vsim.convert(r), vsim.convert(r, frames="joint")
+    at_b, shapes_b, axes_b = _world(base)
+    at_j, shapes_j, axes_j = _world(joint)
+    assert at_j.keys() == at_b.keys()
+    for ln, F in at_j.items():
+        assert (at_j[joint.name].inverse() * F).close(joint.frames[ln])  # the XML's chain is the reported frame
+        assert all(a.close(c) for a, c in zip(shapes_j[ln], shapes_b[ln]))
+    assert axes_j.keys() == axes_b.keys()
+    assert all(axes_j[k] == pytest.approx(axes_b[k], abs=1e-12) for k in axes_j)
+    rotated = [ln for ln in at_j if not all(abs(F.R[i][k] - (i == k)) < 1e-12 for i in range(3) for k in range(3))]
+    assert rotated  # some link really is turned
+    with pytest.raises(ValueError, match="frames"):
+        vsim.convert(r, frames="world")

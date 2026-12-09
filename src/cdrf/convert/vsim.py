@@ -1,6 +1,7 @@
 """The VSim converter (SPEC §11): one graph as one `.vsim` robot file, plus its sidecar.
 
-VSim builds a tree of links joined by joints, every link's frame parallel to the base's. A link is a node with
+VSim builds a tree of links joined by joints, every link's frame parallel to the base's, or with `frames="joint"`
+at its parent port's frame. A link is a node with
 the rigid-edge children merged into it when `merge_rigid` allows, except a child that has a body and carries a
 sensor: a VSim contact reading is per link, so that child keeps its own. Mass is a density VSim integrates over the collision shapes
 when every shape of a link shares one, else the resolved inertial written out. A node with no body on a joint, and
@@ -68,22 +69,28 @@ def _q(R) -> str:
     return _v(Tf(R).quat)
 
 
-def convert(r: Union[Resolved, CDRF], strict: bool = False) -> VSimBody:
+def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base") -> VSimBody:
     """Convert a resolved graph (or a document, resolved first) to VSim.
 
     - `r`: the graph.
     - `strict`: refuse anything VSim's file would drop or emulate, instead of reporting it.
+    - `frames`: `"base"`, every link parallel to the base and joint axes turned into base axes; or `"joint"`, a
+      link that hangs on an edge takes its parent port's frame, so a joint's axis is written as the space states
+      it. The bodies are the same; link orientations (what VSim reports per link) differ.
 
     Raises `ValidationError` naming every refusal: a cycle, several components, an anchored node besides the base,
     a joint VSim has no type for, a jointed edge entered from its child.
     """
+    if frames not in ("base", "joint"):
+        raise ValueError(f"frames must be 'base' or 'joint', not {frames!r}")
     if isinstance(r, CDRF):
         r = resolve(r)
     out = _Out(strict)
-    t = tree(r, "VSim", out)
+    t = tree(r, "VSim", out, rotated=frames == "joint")
     led = followers(r, out)
     base = r.nodes[t.base]
-    pose, link_of, frames, links, tree_link = t.pose, t.link_of, t.frames, t.links, t.tree_link
+    pose, link_of, links, tree_link = t.pose, t.link_of, t.links, t.tree_link
+    frames = t.frames
     link_order = list(links)
 
     link_xml, joint_xml, motor_xml, sensor_xml = [], [], [], []
@@ -108,7 +115,7 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False) -> VSimBody:
         mass, inertia = _stage(base.features, f"nodes/{base.id}", out)
         pinned = f"{base.id}.anchor"
         link_xml.append(_massless(pinned, mass, inertia))
-        frames[pinned] = Tf()
+        frames[pinned] = anchor.frame.inverse()  # the world pin, seen from the base
         links[pinned] = []
         at = pinned
         for k, j in enumerate(anchor.joints):
@@ -116,7 +123,7 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False) -> VSimBody:
             child = base.id if last else f"{j.name}.stage"
             if not last:
                 link_xml.append(_massless(child, mass, inertia))
-                frames[child], links[child] = Tf(), []
+                frames[child], links[child] = anchor.frame.inverse(), []
             origin = anchor.frame if last else Tf()
             joint_xml.append(_joint(j, at, child, origin.p, origin.R, j.axis, base, led, out))
             joints[j.name] = (at, child)
@@ -205,14 +212,15 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False) -> VSimBody:
     # edge joints, stages between joints in series
     for ln, (eid, plink) in tree_link.items():
         e = r.edges[eid]
-        origin = frames[ln].p
-        rel = tuple(a - b for a, b in zip(origin, frames[plink].p))
+        rel_tf = frames[plink].inverse() * frames[ln]  # the link in its parent's frame
+        rel, rel_R = rel_tf.p, rel_tf.R
         if not e.joints:
             name = eid  # a rigid edge kept as its own link hangs on a fixed joint named after the edge
-            joint_xml.append(_fixed(name, plink, ln, rel))
+            joint_xml.append(_fixed(name, plink, ln, rel, rel_R))
             joints[name] = (plink, ln)
             continue
-        R = (pose[e.parent] * r.nodes[e.parent].ports[e.parent_port]).R
+        # axes: the port's (the link's own, laid out rotated), else turned into base axes
+        R = I3 if t.rotated else (pose[e.parent] * r.nodes[e.parent].ports[e.parent_port]).R
         mass = inertia = None
         at = plink
         for k, j in enumerate(e.joints):
@@ -222,9 +230,9 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False) -> VSimBody:
                 if mass is None:
                     mass, inertia = _stage(e.features, f"edges/{eid}", out)
                 link_xml.append(_massless(child, mass, inertia))
-                frames[child], links[child] = Tf([row[:] for row in I3], origin), []
+                frames[child], links[child] = Tf([row[:] for row in frames[ln].R], frames[ln].p), []
             axis = None if j.axis is None else tuple(sum(R[i][c] * j.axis[c] for c in range(3)) for i in range(3))
-            joint_xml.append(_joint(j, at, child, rel if k == 0 else (0.0, 0.0, 0.0), I3, axis,
+            joint_xml.append(_joint(j, at, child, rel if k == 0 else (0.0, 0.0, 0.0), rel_R if k == 0 else I3, axis,
                                     r.nodes[j.driver[0]] if j.driver else None, led, out))
             joints[j.name] = (at, child)
             motor(j)
@@ -356,8 +364,8 @@ def _head(name: str, kind: str, parent: str, child: str, p, R) -> list[str]:
             f'        <parent link="{parent}"/>', f'        <origin {o}/>', f'        <linkTransform {o}/>']
 
 
-def _fixed(name: str, parent: str, child: str, p) -> str:
-    return "\n".join([*_head(name, "fixed", parent, child, p, I3), "    </joint>"])
+def _fixed(name: str, parent: str, child: str, p, R) -> str:
+    return "\n".join([*_head(name, "fixed", parent, child, p, R), "    </joint>"])
 
 
 def _joint(j: RJoint, parent: str, child: str, p, R, axis, driver_node: Optional[RNode], led: dict,
