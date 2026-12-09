@@ -265,3 +265,204 @@ def field_names(v) -> set[str]:
     if not is_expr(v):
         return set()
     return set().union(*(names(parse(e)) for e in FIELD.findall(v)))
+
+
+# --- batched evaluation --------------------------------------------------------------------------------------
+
+class _Mixed(Exception):
+    """A value mixes types across rows; the caller falls back to one row at a time."""
+
+
+def _kind(a) -> str:
+    """`num`, `bool`, `str` or `mixed` for a column."""
+    k = a.dtype.kind
+    if k == "b":
+        return "bool"
+    if k in "fiu":
+        return "num"
+    if k in "US":
+        return "str"
+    raise _Mixed
+
+
+_NP_FUNCTIONS = None
+
+
+def _np_functions():
+    global _NP_FUNCTIONS
+    if _NP_FUNCTIONS is None:
+        import numpy as np
+        _NP_FUNCTIONS = {
+            "sin": np.sin, "cos": np.cos, "tan": np.tan, "asin": np.arcsin, "acos": np.arccos, "atan": np.arctan,
+            "atan2": np.arctan2, "sqrt": np.sqrt, "abs": np.abs,
+            "min": lambda *a: functools.reduce(np.minimum, a), "max": lambda *a: functools.reduce(np.maximum, a),
+            "clamp": lambda x, lo, hi: np.minimum(np.maximum(x, lo), hi)}
+    return _NP_FUNCTIONS
+
+
+class Batch:
+    """The rows of one batched evaluation: `n` rows, the first error of each failing row in `errors`."""
+
+    def __init__(self, n: int, text: str):
+        self.n, self.text = n, text
+        self.errors: dict[int, ExprError] = {}
+
+    def fail(self, rows, msg: str, kind: str) -> None:
+        for r in rows:
+            if int(r) not in self.errors:
+                self.errors[int(r)] = ExprError(f"{self.text!r}: {msg}", kind)
+
+
+def evaluate_many(tree, scope: Mapping[str, Any], n: int, text: str = "<expr>"):
+    """Evaluate a tree from `parse` for `n` rows at once.
+
+    - `scope`: `{name: value}`, each value a numpy column of `n` rows or one value for every row.
+
+    Returns `(values, errors)`: a numpy column, and `{row: ExprError}` for the rows that failed (their values are
+    meaningless). Matches `evaluate` row by row; a branch not taken is not evaluated for that row.
+    """
+    import numpy as np
+    b = Batch(n, text)
+    rows = np.arange(n)
+    try:
+        out = _ev_many(tree, scope, rows, b)
+    except _Mixed:
+        return _rowwise(tree, scope, n, text)
+    return out, b.errors
+
+
+def _rowwise(tree, scope, n, text):
+    import numpy as np
+    vals, errs = [], {}
+    for i in range(n):
+        try:
+            vals.append(evaluate(tree, {k: (v[i].item() if _is_col(v) else v) for k, v in scope.items()}, text))
+        except ExprError as e:
+            errs[i] = e
+            vals.append(0.0)
+    return np.array(vals, dtype=object) if len({type(v) for v in vals}) > 1 else np.array(vals), errs
+
+
+def _is_col(v) -> bool:
+    return hasattr(v, "dtype") and getattr(v, "ndim", 0) == 1
+
+
+def _col(v, rows):
+    """`v` (a column or one value) at `rows`, as a column."""
+    import numpy as np
+    if _is_col(v):
+        return v[rows]
+    if isinstance(v, (str, bool, int, float)):
+        return np.full(len(rows), v)
+    if hasattr(v, "dtype"):  # a numpy scalar
+        return np.full(len(rows), v.item())
+    raise _Mixed
+
+
+def _ev_many(n, scope, rows, b: Batch):
+    import numpy as np
+    op = n[0]
+    if op == "lit":
+        return np.full(len(rows), n[1])
+    if op == "name":
+        if n[1] not in scope:
+            b.fail(rows, f"unknown name {n[1]!r}", "name")
+            return np.zeros(len(rows))
+        return _col(scope[n[1]], rows)
+    if op == "cond":
+        c = _ev_many(n[1], scope, rows, b)
+        if _kind(c) != "bool":
+            b.fail(rows, "a condition must be a bool", "type")
+            return np.zeros(len(rows))
+        if c.all():
+            return _ev_many(n[2], scope, rows, b)
+        if not c.any():
+            return _ev_many(n[3], scope, rows, b)
+        x = _ev_many(n[2], scope, rows[c], b)
+        y = _ev_many(n[3], scope, rows[~c], b)
+        if _kind(x) != _kind(y):
+            raise _Mixed
+        out = np.empty(len(rows), dtype=np.result_type(x, y))
+        out[c], out[~c] = x, y
+        return out
+    if op == "un":
+        v = _ev_many(n[2], scope, rows, b)
+        if n[1] == "!":
+            if _kind(v) != "bool":
+                b.fail(rows, "`!` needs a bool", "type")
+                return np.zeros(len(rows), dtype=bool)
+            return ~v
+        if _kind(v) != "num":
+            b.fail(rows, "`-` needs a number", "type")
+            return np.zeros(len(rows))
+        return -v.astype(float)
+    if op == "call":
+        args = [_ev_many(a, scope, rows, b) for a in n[2]]
+        if not all(_kind(a) == "num" for a in args):
+            b.fail(rows, f"{n[1]} needs numbers", "type")
+            return np.zeros(len(rows))
+        args = [a.astype(float) for a in args]
+        with np.errstate(all="ignore"):
+            v = _np_functions()[n[1]](*args)
+        bad = ~np.isfinite(v)
+        if bad.any():
+            b.fail(rows[bad], "math domain error", "math")
+        return v
+    o = n[1]
+    if o in ("&&", "||"):
+        a = _ev_many(n[2], scope, rows, b)
+        if _kind(a) != "bool":
+            b.fail(rows, f"`{o}` needs bools", "type")
+            return np.zeros(len(rows), dtype=bool)
+        need = a if o == "&&" else ~a  # rows whose result is b's value
+        out = a.copy()
+        if need.any():
+            y = _ev_many(n[3], scope, rows[need], b)
+            if _kind(y) != "bool":
+                b.fail(rows[need], f"`{o}` needs bools", "type")
+            else:
+                out[need] = y
+        return out
+    x, y = _ev_many(n[2], scope, rows, b), _ev_many(n[3], scope, rows, b)
+    kx, ky = _kind(x), _kind(y)
+    if o in ("==", "!="):
+        if kx != ky:
+            b.fail(rows, f"`{o}` compares two numbers, bools or strings", "type")
+            return np.zeros(len(rows), dtype=bool)
+        return (x == y) if o == "==" else (x != y)
+    if kx != "num" or ky != "num":
+        b.fail(rows, f"`{o}` needs numbers", "type")
+        return np.zeros(len(rows), dtype=bool if o in _ORDER else float)
+    x, y = x.astype(float), y.astype(float)
+    if o in _ORDER:
+        return _ORDER[o](x, y)
+    with np.errstate(all="ignore"):
+        v = _ARITH[o](x, y)
+    if o == "/" and (zero := y == 0).any():
+        b.fail(rows[zero], "float division by zero", "math")
+    bad = ~np.isfinite(v)
+    if bad.any():
+        b.fail(rows[bad], "result is not a finite number", "math")
+    return v
+
+
+def value_many(v, scope: Mapping[str, Any], n: int):
+    """`value` for `n` rows: a literal comes back as is (one value for every row); an expression as
+    `(column, {row: ExprError})`, or as a column of strings for `${}` inside text.
+
+    Returns `(value, errors)`.
+    """
+    import numpy as np
+    if not is_expr(v):
+        return v, {}
+    m = FIELD.fullmatch(v)
+    if m:
+        return evaluate_many(parse(m.group(1)), scope, n, m.group(1))
+    out, errs = [], {}
+    for i in range(n):
+        try:
+            out.append(value(v, {k: (c[i].item() if _is_col(c) else c) for k, c in scope.items()}))
+        except ExprError as e:
+            errs[i] = e
+            out.append("")
+    return np.array(out), errs
