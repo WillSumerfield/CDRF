@@ -4,11 +4,11 @@ from .files import Problem, ValidationError, read, save, schema_problems, write
 from .frames import Tf
 from .hashing import canonical, space_hash
 from .layout import Layout, layout
-from .model import VERSION, Document, Graph, Space
-from .resolve import Resolved, resolve
+from .model import VERSION, CDRF, Graph, Space
+from .resolve import Resolved, ResolvedBatch, resolve, resolve_many
 from .space import Registry, load
 from .validate import check, validate
 
-__all__ = ["VERSION", "Document", "Space", "Graph", "read", "write", "save", "schema_problems", "validate", "check",
+__all__ = ["resolve_many", "ResolvedBatch", "VERSION", "CDRF", "Space", "Graph", "read", "write", "save", "schema_problems", "validate", "check",
            "space_hash", "canonical", "load", "Registry", "resolve", "Resolved", "layout", "Layout", "Tf", "Problem",
            "ValidationError", "ExprError"]
