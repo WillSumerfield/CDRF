@@ -25,7 +25,7 @@ r.edges["e0"].joints[0].axis     # (0, 1, 0), from the knee's drive
 5. resolves anchors, sites, sensors, collision groups and exclusions.
 
 The result is a `Resolved`: `space` (name, hash), `parameters`, `materials`, `nodes`, `edges`, `hyperedges` (in
-graph order), `collision`, and `torso`. `r.layout()` gives the [[Layout]].
+graph order), `collision`, and `root`. `r.layout()` gives the [[Layout]].
 
 `search=[dirs]` tells it where to look for a graph's space, or imports, by name and hash.
 

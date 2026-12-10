@@ -39,7 +39,7 @@ Action and observation order are not part of CDRF; consumers map names to indice
 What this is → [[Layout]]
 <!-- /wiki -->
 
-1. A simulator that needs a tree picks a **base**: the graph's `torso`, else the first anchored node in `nodes`
+1. A simulator that needs a tree picks a **base**: the graph's `root`, else the first anchored node in `nodes`
    order, else the first node.
 2. It lays a spanning tree out from the base by breadth-first search, taking edges in `edges` order and in either
    direction (an edge entered from its child is inverted). Physics does not depend on the choice.

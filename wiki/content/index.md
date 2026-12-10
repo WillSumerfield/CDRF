@@ -67,7 +67,7 @@ feet. Tendons, couplings and collision groups come from `examples/gripper.cdrf`;
   "e1": {"type": "knee_knee", "parent": "l0", "child": "l1"}
   ```
 - **[[Hyperedges]]**: the tendons and couplings, bound to particular parts.
-- Values for free parameters and shared features, and which node is the [[Torso]].
+- Values for free parameters and shared features, and which node is the [[Root]].
 
 ### What happens to a file
 It is checked, [[Resolve|resolved]] to plain numbers, laid out as a tree, and written by a

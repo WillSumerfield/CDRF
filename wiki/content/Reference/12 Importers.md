@@ -11,12 +11,12 @@ How an importer turns a MuJoCo or URDF robot into a starting CDRF document. Plai
 An importer reads a simulator's robot file once and writes a document whose graph is that robot and whose space
 holds only what the file shows. A person then edits the space; nothing reads a simulator file at runtime.
 
-1. Every body (MJCF) or link (URDF) is one node type and one node, named after it; the root is the torso. Every other
+1. Every body (MJCF) or link (URDF) is one node type and one node, named after it; the root body or link is the graph's root. Every other
    body is one edge type and one edge, from its parent to it, through a port on the parent named after the child
    (`c_<child>`, MJCF) or the joint (`j_<joint>`, URDF).
 2. A node's frame is its body's or link's frame. Its `in` port sits where its joints act, with no rotation, so the
    child's pose and joint axes are the file's.
-3. Joints keep their order. A root's joints are the torso's `anchor` (its default value, `source`); a free root has
+3. Joints keep their order. The root's joints are its `anchor` (its default value, `source`); a free root has
    none, so it floats.
 4. Every number is the one the file means after its own defaults: the MJCF importer compiles the file with MuJoCo and
    reads the compiled model, plus each geom's density from the file.

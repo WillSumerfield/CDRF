@@ -24,7 +24,7 @@ top. The link is a capsule whose length is a free [[Features|feature]], with a m
 
 ```json
 "node_types": {
-  "Base": {"torso": true,
+  "Base": {"root": true,
            "features": {"anchor": {"type": "anchor", "default": "fixed", "values": {"fixed": {"joints": []}}}},
            "ports": {"top": {"xyz": [0, 0, 0.02]}},
            "body": {"collision": [{"box": {"size": [0.06, 0.06, 0.04]}, "material": "pla"}]}},
@@ -49,7 +49,7 @@ link's own motor.
 **6. Add a graph.** Name the space by its hash (`cdrf hash arm.cdrf`), then the parts and the join. `graphs` sits beside `space`, not inside it, and holds each robot by name:
 
 ```json
-"graphs": {"arm": {"space": {"name": "me/arm", "hash": "sha256:…"}, "torso": "base",
+"graphs": {"arm": {"space": {"name": "me/arm", "hash": "sha256:…"}, "root": "base",
                    "nodes": {"base": {"type": "Base"}, "arm": {"type": "Link", "features": {"length": 0.15}}},
                    "edges": {"e0": {"type": "base_link", "parent": "base", "parent_port": "top", "child": "arm"}}}}
 ```

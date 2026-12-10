@@ -10,7 +10,7 @@ Every CDRF term, one line each, linked to its page.
 |---|---|---|
 | **Anchor** | space | how a node is held to the world: welded, on rails, or floating. See [[Anchors]] |
 | **Asset** | space | a file (mesh, texture) a space uses, listed with its hash. See [[Assets]] |
-| **Base** | converter | the node a tree converter builds out from: the torso, else the first anchored node. See [[Layout]] |
+| **Base** | converter | the node a tree converter builds out from: the root, else the first anchored node. See [[Layout]] |
 | **Body** | space | what a node type is made of: shapes, mass, or a deformable mesh. See [[Concepts/Space/Node types/Body/index\|Body]] |
 | **Converter** | tool | a program that writes a graph as one simulator's robot file. See [[Pipeline/Converters/index\|Converters]] |
 | **Coupling** | space | a hyperedge type that makes one joint (the follower) follow another (the leader) at a fixed ratio. See [[Couplings]] |
@@ -40,7 +40,7 @@ Every CDRF term, one line each, linked to its page.
 | **Space hash** | space | the space's identity: a SHA-256 of its canonical form. See [[Space hash]] |
 | **Stage** | converter | a tiny-mass link a converter puts between two joints in series. See [[Output names]] |
 | **Tendon** | space | a hyperedge type that moves joints through a length: a cord's (spatial), or a weighted sum of joint positions (fixed). See [[Tendons]] |
-| **Torso** | both | the part a robot is built out from. See [[Torso]] |
+| **Root** | both | the part a robot is built out from. See [[Root]] |
 
 ## Relates To
 - [[Concepts/index|Concepts]]: parent

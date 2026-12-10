@@ -18,7 +18,7 @@ Examples: `examples/walker.cdrf` (a planar walker), `examples/gripper.cdrf` (rai
 | Term | Meaning |
 |---|---|
 | **Space** | node, edge and hyperedge types, their features, materials, settings, collision rules, constraints, assets |
-| **Graph** | one robot from a space: nodes, edges, hyperedges, and values for free features. No root |
+| **Graph** | one robot from a space: nodes, edges, hyperedges, and values for free features; it may name a root |
 | **Node type** / **node** | a kind of rigid or deformable part / one part in a graph |
 | **Edge type** / **edge** | a permitted join between two node types / one join in a graph, from a parent port to a child port |
 | **Hyperedge type** / **hyperedge** | an element spanning several nodes or edges: coupling, tendon or linkage |
@@ -253,7 +253,7 @@ value: no expression reads one, and a graph sets neither.
 | Field | Value | Default | Meaning |
 |---|---|---|---|
 | `features` | name → feature (§3.3) | `{}` | the type's own features |
-| `torso` | bool | `false` | its nodes may be a graph's **torso** |
+| `root` | bool | `false` | its nodes may be a graph's **root** |
 | `ports` **E** | id → frame (§6.1) | `{}` | where edges attach |
 | `sites` **E** | id → site (§6.2) | `{}` | sensors, tendon routes, wraps, thrust |
 | `body` **E** | rigid or deformable body (§6.3) | none: massless | what it is made of |
@@ -261,8 +261,8 @@ value: no expression reads one, and a graph sets neither.
 | `description` | text | — | documentation |
 
 1. Each node has its own frame (the **node frame**); every frame below is given in it.
-2. `torso: true` marks a type whose nodes may be a graph's **torso** (§10): the part a robot is built out from,
-   which tree converters make the base. A torso type **may** still appear as an ordinary node elsewhere.
+2. `root: true` marks a type whose nodes may be a graph's **root** (§10): the part a robot is built out from,
+   which tree converters make the base. A root type **may** still appear as an ordinary node elsewhere.
 
 ### 6.1 Ports **E**
 
@@ -652,7 +652,7 @@ A graph that breaks a constraint is invalid.
 | `space.name` **req** | string | — | identifies the space, with `hash` |
 | `space.hash` **req** | `sha256:…` (§12) | — | the space's hash |
 | `space.path` | relative path | — | optionally locates it |
-| `torso` | node id | — | the node the robot is built out from; its type **must** have `torso: true` |
+| `root` | node id | — | the node the robot is built out from; its type **must** have `root: true` |
 | `parameters` | name → value | each `default` | free parameter values |
 | `shared` | `{type: {feature: value}}` | each `default` | values of `shared` features of node, edge or hyperedge types |
 | `nodes` | id → node | `{}` | below |
@@ -706,7 +706,7 @@ A graph is valid when all of these hold; a reader **must** report every failure,
    couplings, tendons and slider-cranks follow §8's rules;
 7. every expression evaluates to the kind of value its field needs;
 8. every drive a joint names exists on its driver;
-9. its `torso`, if given, names a node whose type has `torso: true`.
+9. its `root`, if given, names a node whose type has `root: true`.
 
 A space is valid when its own expressions type-check (§3.2), every pattern matches something, every referenced
 material, asset, group and drive exists, and its imports resolve.
@@ -738,7 +738,7 @@ Action and observation order are not part of CDRF; consumers map names to indice
 
 ### 11.2 Trees and cycles
 
-1. A simulator that needs a tree picks a **base**: the graph's `torso`, else the first anchored node in `nodes`
+1. A simulator that needs a tree picks a **base**: the graph's `root`, else the first anchored node in `nodes`
    order, else the first node.
 2. It lays a spanning tree out from the base by breadth-first search, taking edges in `edges` order and in either
    direction (an edge entered from its child is inverted). Physics does not depend on the choice.
@@ -905,7 +905,7 @@ an ASCII STL written as binary (the only STL MuJoCo reads).
 Canonicalization Scheme). The canonical form is the `space` object with:
 
 - every `description` removed, every import's `path` (it locates a space; the hash identifies it), and every
-  `torso: false`;
+  `root: false`;
 - every other default in §13 written out explicitly (`dynamics` only on drives and on joints with driver `none`: a driven
   joint's missing fields come from its drive, so filling them would change what it means);
 - every frame's rotation written as `rpy` if it was given as `rpy`, else `quat` (no conversion).
@@ -926,7 +926,7 @@ hashed. Two spaces with the same canonical form are the same space.
 | `mate`, any frame (port, site, shape, anchor) | identity |
 | `joints` | `[]` (rigid) |
 | `collide` | `false` |
-| node type `torso` | `false` (removed, not written out) |
+| node type `root` | `false` (removed, not written out) |
 | `scaling` | `none` |
 | mesh `convex` | `hull` |
 | drive `gear` | `1` |
@@ -944,13 +944,13 @@ hashed. Two spaces with the same canonical form are the same space.
 ## 14. The chain profile
 
 A **profile** is a set of extra rules a space may follow so that a particular kind of tool can use it. The chain
-profile is for design search over limbs: every robot is a torso with one tree of parts per slot. A tool
+profile is for design search over limbs: every robot is a root with one tree of parts per slot. A tool
 that searches chains (such as codesigner's File library) refuses a space outside it, naming every reason; the space is
 still valid CDRF and still converts.
 
 | Rule | |
 |---|---|
-| Torso | at least one node type has `torso: true`; the one in use is the space's own (not imported) and has ports `s0 … sN`, its **slots**. Its free features may only be `anchor`; a tool may replace its anchor with its own mount |
+| Root | at least one node type has `root: true`; the one in use is the space's own (not imported) and has ports `s0 … sN`, its **slots**. Its free features may only be `anchor`; a tool may replace its anchor with its own mount |
 | Modules | every node type some edge type takes as a child. Each has a port `in`; its other ports, in declared order, are its **out ports**. It has no `anchor` feature |
 | Kinds | a **cap** has no out port and is entered on no driven joint; an **effector** is entered on joints its own drives turn (`driver` `child`); a **connector** is entered rigidly and has an out port. Every edge type entering one type drives the same number of joints |
 | Edges | enter the child at `in`; no `where`; no free edge features; every joint's driver is the child (no `parent`, no `none`) |
@@ -958,8 +958,8 @@ still valid CDRF and still converts.
 | Slots | every slot takes the same modules |
 | Values | a free feature of a module is a `real` with `min` and `max`, one search value per node (`shared`: per type). Free space parameters are only `codesigner:` ones |
 
-Graph node ids are `torso`, and `s<slot>` followed by `_<k>` for each step down, where `k` is the 0-based out port the
-child hangs on (`s0`, `s0_0`, `s0_0_1`); the graph names `torso` as its torso. Optional
+Graph node ids are `root`, and `s<slot>` followed by `_<k>` for each step down, where `k` is the 0-based out port the
+child hangs on (`s0`, `s0_0`, `s0_0_1`); the graph names `root` as its root. Optional
 space parameters, read by codesigner:
 
 | Parameter | Value | Default | Meaning |
@@ -967,7 +967,7 @@ space parameters, read by codesigner:
 | `codesigner:max_depth` | integer | `4` | the longest path from a slot's root to a leaf, cap included |
 | `codesigner:max_modules` | integer | `codesigner:max_depth` | the most parts in one slot's tree |
 | `codesigner:default_limb` | tree | the first effector a slot takes, then the first cap on its first out port | the starting limb: a node's children are its out ports in order, `null` for an empty one |
-| `codesigner:mount_<x>` | real | codesigner's | how a task's mount joints are built as the torso's anchor. `<x>`: `slide_gear`, `hinge_gear`, `effort`, `slide_velocity`, `hinge_velocity`, `stage_mass`, `stage_inertia`; `damping`, `stiffness`, `friction`, `armature` (any given writes all four on every mount joint) |
+| `codesigner:mount_<x>` | real | codesigner's | how a task's mount joints are built as the root's anchor. `<x>`: `slide_gear`, `hinge_gear`, `effort`, `slide_velocity`, `hinge_velocity`, `stage_mass`, `stage_inertia`; `damping`, `stiffness`, `friction`, `armature` (any given writes all four on every mount joint) |
 
 A joint's start position is its `initial` (§7.2).
 
@@ -978,12 +978,12 @@ A joint's start position is its `initial` (§7.2).
 An importer reads a simulator's robot file once and writes a document whose graph is that robot and whose space
 holds only what the file shows. A person then edits the space; nothing reads a simulator file at runtime.
 
-1. Every body (MJCF) or link (URDF) is one node type and one node, named after it; the root is the torso. Every other
+1. Every body (MJCF) or link (URDF) is one node type and one node, named after it; the root body or link is the graph's root. Every other
    body is one edge type and one edge, from its parent to it, through a port on the parent named after the child
    (`c_<child>`, MJCF) or the joint (`j_<joint>`, URDF).
 2. A node's frame is its body's or link's frame. Its `in` port sits where its joints act, with no rotation, so the
    child's pose and joint axes are the file's.
-3. Joints keep their order. A root's joints are the torso's `anchor` (its default value, `source`); a free root has
+3. Joints keep their order. The root's joints are its `anchor` (its default value, `source`); a free root has
    none, so it floats.
 4. Every number is the one the file means after its own defaults: the MJCF importer compiles the file with MuJoCo and
    reads the compiled model, plus each geom's density from the file.

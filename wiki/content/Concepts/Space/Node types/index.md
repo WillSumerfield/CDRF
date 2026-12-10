@@ -29,7 +29,7 @@ Every field is optional, and every frame inside a node type is in its **node fra
 - **`body`**: what it's made of, rigid or deformable. With none, the part is massless. See
   [[Concepts/Space/Node types/Body/index|Body]].
 - **`drives`**: its actuators; joints say which drive turns them. See [[Drives]].
-- **`torso: true`**: this type may be the part a robot is built out from. See [[Torso]].
+- **`root: true`**: this type may be the part a robot is built out from. See [[Root]].
 - **An `anchor` feature**: how its nodes may be held to the world. See [[Anchors]].
 
 Names may contain `/` to group a family (`Foot/Flat`, `Foot/Ball`) for [[Patterns]] to match.
@@ -53,7 +53,7 @@ parent's link. See [[Output names]].
 - [[Concepts/Space/Node types/Body/index|Body]]: shapes, mass, deformables
 - [[Drives]]: actuators
 - [[Anchors]]: holding a node to the world
-- [[Torso]]: the part a robot is built out from
+- [[Root]]: the part a robot is built out from
 
 ## Relates To
 - [[Concepts/Space/index|Space]]: parent

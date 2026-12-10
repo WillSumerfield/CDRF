@@ -29,8 +29,8 @@ spotted ball foot:
   same file holds a space, that's the one, and the two must agree.
 - **Contents:** [[Nodes]] (parts), [[Edges]] (joins), [[Hyperedges]] (couplings and tendons), plus values for free
   [[Parameters]] and shared features. How each value is found is on [[Feature values]].
-- **Torso.** `torso` names the node the robot is built out from. See [[Torso]].
-- **No root, no tree.** Edges have a parent and child end, but a graph may branch, loop or be in pieces. Tree
+- **Root.** `root` names the node the robot is built out from. See [[Root]].
+- **Not a tree.** Edges have a parent and child end, but a graph may branch, loop or be in pieces. Tree
   converters pick a base and lay it out; see [[Layout]].
 
 ## Rules
@@ -46,7 +46,7 @@ or an invalid space stops it before the graph):
    [[Couplings|couplings]] and [[Tendons|tendons]] follow their rules;
 7. every expression gives the kind of value its field needs;
 8. every drive a joint names exists on its driver;
-9. its `torso`, if given, has a type with `torso: true`.
+9. its `root`, if given, has a type with `root: true`.
 
 Branches, cycles and disconnected graphs are all valid; a converter may still refuse what its simulator can't build.
 

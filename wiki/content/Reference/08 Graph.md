@@ -22,7 +22,7 @@ What this is → [[Concepts/Graph/index|Graph]]
 | `space.name` **req** | string | — | identifies the space, with `hash` |
 | `space.hash` **req** | `sha256:…` (§12) | — | the space's hash |
 | `space.path` | relative path | — | optionally locates it |
-| `torso` | node id | — | the node the robot is built out from; its type **must** have `torso: true` |
+| `root` | node id | — | the node the robot is built out from; its type **must** have `root: true` |
 | `parameters` | name → value | each `default` | free parameter values |
 | `shared` | `{type: {feature: value}}` | each `default` | values of `shared` features of node, edge or hyperedge types |
 | `nodes` | id → node | `{}` | below |
@@ -79,7 +79,7 @@ A graph is valid when all of these hold; a reader **must** report every failure,
    couplings, tendons and slider-cranks follow §8's rules;
 7. every expression evaluates to the kind of value its field needs;
 8. every drive a joint names exists on its driver;
-9. its `torso`, if given, names a node whose type has `torso: true`.
+9. its `root`, if given, names a node whose type has `root: true`.
 
 A space is valid when its own expressions type-check (§3.2), every pattern matches something, every referenced
 material, asset, group and drive exists, and its imports resolve.

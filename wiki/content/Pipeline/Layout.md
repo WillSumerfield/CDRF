@@ -8,7 +8,7 @@ off it. Layout picks the base and walks out from it. For the walker the base is 
 the first anchored node, and the tree runs from it through its knees down to the feet.
 
 ## Details
-1. **Base.** The graph's [[Torso]], else the first anchored node in `nodes` order, else the first node.
+1. **Base.** The graph's [[Root]], else the first anchored node in `nodes` order, else the first node.
 2. **Spanning tree.** Breadth-first from the base, taking edges in `edges` order and in either direction. An edge
    entered from its child end is **inverted**: the child becomes the tree parent.
 3. **Cycles.** An edge left over closes a loop. Layout only lists it (`cycles`); all three converters refuse it today,
@@ -31,6 +31,5 @@ lay.base, lay.order, lay.tree["l0"], lay.cycles, lay.pose["f0"]
 
 ## Relates To
 - [[Pipeline/index|Pipeline]]: parent
-- [[Torso]]: the preferred base
+- [[Root]]: the preferred base
 - [[Anchors]]: the fallback base
-- [[No root]]: why a graph doesn't pick its own

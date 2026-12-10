@@ -19,7 +19,7 @@ What this is → [[Concepts/Space/Node types/index|Node types]]
 | Field | Value | Default | Meaning |
 |---|---|---|---|
 | `features` | name → feature (§3.3) | `{}` | the type's own features |
-| `torso` | bool | `false` | its nodes may be a graph's **torso** |
+| `root` | bool | `false` | its nodes may be a graph's **root** |
 | `ports` **E** | id → frame (§6.1) | `{}` | where edges attach |
 | `sites` **E** | id → site (§6.2) | `{}` | sensors, tendon routes, wraps, thrust |
 | `body` **E** | rigid or deformable body (§6.3) | none: massless | what it is made of |
@@ -27,8 +27,8 @@ What this is → [[Concepts/Space/Node types/index|Node types]]
 | `description` | text | — | documentation |
 
 1. Each node has its own frame (the **node frame**); every frame below is given in it.
-2. `torso: true` marks a type whose nodes may be a graph's **torso** (§10): the part a robot is built out from,
-   which tree converters make the base. A torso type **may** still appear as an ordinary node elsewhere.
+2. `root: true` marks a type whose nodes may be a graph's **root** (§10): the part a robot is built out from,
+   which tree converters make the base. A root type **may** still appear as an ordinary node elsewhere.
 
 ### 6.1 Ports **E**
 <!-- wiki -->
@@ -210,5 +210,5 @@ node floats) or an anchor:
 ## Relates To
 - [[Reference/index|Reference]]: parent
 - [[Concepts/Space/Node types/index|Node types]]: in plain words
-- [[Ports]] · [[Sites]] · [[Sensors]] · [[Concepts/Space/Node types/Body/index|Body]] · [[Drives]] · [[Anchors]] · [[Torso]]
+- [[Ports]] · [[Sites]] · [[Sensors]] · [[Concepts/Space/Node types/Body/index|Body]] · [[Drives]] · [[Anchors]] · [[Root]]
 <!-- /wiki -->

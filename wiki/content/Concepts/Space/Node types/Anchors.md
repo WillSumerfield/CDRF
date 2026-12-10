@@ -27,8 +27,7 @@ and the graph picks `"torso": {"type": "Torso", "features": {"anchor": "planar"}
 - Anchor joints are written as on an edge (see [[Joints]]), but their `driver` is `self`, `self.<drive>` or `none`:
   a motorised rail is driven by the anchored node's own drive.
 - An axis written on an anchor joint is in the world frame; one taken from a drive is in the node's frame.
-- There is no root in CDRF: any number of nodes may be anchored, and the [[Torso]] or first anchored node is just
-  where tree converters start.
+- Any number of nodes may be anchored; the [[Root]], else the first anchored node, is where tree converters start.
 
 ## Rules
 - A node type without an `anchor` feature always floats.
@@ -46,6 +45,5 @@ Anchor joints become joints between the world and the base; a floating base beco
 
 ## Relates To
 - [[Concepts/Space/Node types/index|Node types]]: parent
-- [[Torso]]: usually the anchored part
-- [[No root]]: why anchors are features
+- [[Root]]: usually the anchored part
 - [[Layout]]: how converters pick a base

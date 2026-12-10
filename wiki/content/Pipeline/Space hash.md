@@ -14,7 +14,7 @@ cdrf.space_hash(doc.space)   # "sha256:c125faa2d46b…"
 ## Details
 The hash is `sha256:` + the hex SHA-256 of the space's **canonical form**, serialised by RFC 8785 (JSON
 Canonicalization). The canonical form is the `space` with:
-- every `description`, every import `path` and every `torso: false` removed (they don't change what the space
+- every `description`, every import `path` and every `root: false` removed (they don't change what the space
   means);
 - every other default in the reference's §13 table written out, so writing one explicitly doesn't change the hash
   (except `dynamics` on driven joints, whose missing fields come from the drive). A default that isn't in that

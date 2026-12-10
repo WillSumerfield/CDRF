@@ -16,7 +16,7 @@ What this is → [[Space hash]]
 Canonicalization Scheme). The canonical form is the `space` object with:
 
 - every `description` removed, every import's `path` (it locates a space; the hash identifies it), and every
-  `torso: false`;
+  `root: false`;
 - every other default in §13 written out explicitly (`dynamics` only on drives and on joints with driver `none`: a driven
   joint's missing fields come from its drive, so filling them would change what it means);
 - every frame's rotation written as `rpy` if it was given as `rpy`, else `quat` (no conversion).
@@ -37,7 +37,7 @@ hashed. Two spaces with the same canonical form are the same space.
 | `mate`, any frame (port, site, shape, anchor) | identity |
 | `joints` | `[]` (rigid) |
 | `collide` | `false` |
-| node type `torso` | `false` (removed, not written out) |
+| node type `root` | `false` (removed, not written out) |
 | `scaling` | `none` |
 | mesh `convex` | `hull` |
 | drive `gear` | `1` |
@@ -54,5 +54,5 @@ hashed. Two spaces with the same canonical form are the same space.
 ## Relates To
 - [[Reference/index|Reference]]: parent
 - [[Space hash]]: in plain words
-- [[Decisions/index|Decisions]]: why `torso: false` is dropped
+- [[Decisions/index|Decisions]]: why `root: false` is dropped
 <!-- /wiki -->
