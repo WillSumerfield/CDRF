@@ -6,6 +6,8 @@ Every link's frame is parallel to the base node's. So a body is the same in VSim
 """
 from __future__ import annotations
 
+import functools
+
 import math
 from dataclasses import dataclass
 from itertools import combinations
@@ -63,7 +65,13 @@ def stage(features: dict, target: str, where: str, out: Out) -> tuple[float, flo
 
 def mesh_path(s: RShape) -> Path:
     """A mesh shape's file, absolute when the document has a base."""
-    return (s.base / s.dims["path"]).resolve() if s.base is not None else Path(s.dims["path"])
+    return _resolved(s.base, s.dims["path"]) if s.base is not None else Path(s.dims["path"])
+
+
+@functools.lru_cache(maxsize=4096)
+def _resolved(base: Path, path: str) -> Path:
+    """`base / path`, resolved; cached, since every mesh shape of every body asks."""
+    return (base / path).resolve()
 
 
 @dataclass
