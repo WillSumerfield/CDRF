@@ -1,4 +1,4 @@
-# CDRF 1.0 — Co-Design Robot Format
+# CDRF 2.0 — Co-Design Robot Format
 
 <!-- Generated from wiki/content/Reference by wiki/build_spec.py: edit those pages, not this file. -->
 
@@ -38,16 +38,17 @@ A `.cdrf` file is UTF-8 JSON (RFC 8259) whose top level has:
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `cdrf` **req** | `"1.0"` | — | format version |
+| `cdrf` **req** | `"2.0"` | — | format version |
 | `meta` | `description`, `authors`, `license`, `url` | — | about the file; not part of the space hash |
 | `space` | a space (§4–§9) | — | the parts and how they join |
-| `graph` | a graph (§10) | — | one robot |
+| `graphs` | name → graph (§10) | `{}` | robots, each by a name unique in the file |
 
-1. At least one of `space` and `graph` **must** be present.
-2. Unknown keys are refused everywhere except inside `config` (§4); user data goes in features (§3.3).
-3. **Assets** (meshes, textures) are files referenced by path relative to the `.cdrf` that lists them, using `/`,
+1. At least one of `space` and `graphs` **must** be present.
+2. Every graph in a file names the same space, and a graph name is an identifier (below).
+3. Unknown keys are refused everywhere except inside `config` (§4); user data goes in features (§3.3).
+4. **Assets** (meshes, textures) are files referenced by path relative to the `.cdrf` that lists them, using `/`,
    never absolute and never containing a `..` segment. A space and its assets are shared as one directory.
-4. **Units** are SI: m, kg, s, rad, N, N·m, Pa. Angles are radians.
+5. **Units** are SI: m, kg, s, rad, N, N·m, Pa. Angles are radians.
 
 **Frames** are objects:
 
@@ -642,8 +643,8 @@ A graph that breaks a constraint is invalid.
 ## 10. Graph
 
 ```json
-"graph": {"space": {"name": "…", "hash": "sha256:…", "path": "…"}, "parameters": {…}, "shared": {…},
-          "nodes": {…}, "edges": {…}, "hyperedges": {…}}
+"graphs": {"<name>": {"space": {"name": "…", "hash": "sha256:…", "path": "…"}, "parameters": {…}, "shared": {…},
+                      "nodes": {…}, "edges": {…}, "hyperedges": {…}}}
 ```
 
 | Field | Value | Default | Meaning |
@@ -658,7 +659,7 @@ A graph that breaks a constraint is invalid.
 | `edges` | id → edge | `{}` | below |
 | `hyperedges` | id → hyperedge | `{}` | below |
 
-If the file also has a `space`, that is the one, and its name and hash **must** match.
+If the file also has a `space`, that is the one, and every graph's name and hash **must** match it.
 
 **Node:**
 

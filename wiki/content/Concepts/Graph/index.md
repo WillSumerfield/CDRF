@@ -13,17 +13,18 @@ The walker's graph is a torso with two legs, a two-knee leg ending in a flat foo
 spotted ball foot:
 
 ```json
-"graph": {"space": {"name": "examples/walker", "hash": "sha256:c125…"},
-          "parameters": {"scale": 1.0},
-          "shared": {"Knee": {"radius": 0.006}},
-          "nodes": {"torso": {"type": "Torso", "features": {"anchor": "planar"}},
-                    "l0": {"type": "Knee", "features": {"length": 0.05}}, "l1": {"type": "Knee", …},
-                    "f0": {"type": "Foot/Flat"}, "r0": {"type": "Knee"}, "f1": {"type": "Foot/Ball", …}},
-          "edges": {"e0": {"type": "torso_knee", "parent": "torso", "parent_port": "slot0", "child": "l0"},
-                    "e1": {"type": "knee_knee", "parent": "l0", "child": "l1"}, …}}
+"graphs": {"walker": {"space": {"name": "examples/walker", "hash": "sha256:c125…"},
+                      "parameters": {"scale": 1.0},
+                      "shared": {"Knee": {"radius": 0.006}},
+                      "nodes": {"torso": {"type": "Torso", "features": {"anchor": "planar"}},
+                                "l0": {"type": "Knee", "features": {"length": 0.05}}, "l1": {"type": "Knee", …},
+                                "f0": {"type": "Foot/Flat"}, "r0": {"type": "Knee"}, "f1": {"type": "Foot/Ball", …}},
+                      "edges": {"e0": {"type": "torso_knee", "parent": "torso", "parent_port": "slot0", "child": "l0"},
+                                "e1": {"type": "knee_knee", "parent": "l0", "child": "l1"}, …}}}
 ```
 
 ## Details
+- **Named.** A file holds its graphs by name under `graphs`, any number of them, all of one space.
 - **Its space.** A graph always names its space by name and [[Space hash]]; `path` may say where to find it. If the
   same file holds a space, that's the one, and the two must agree.
 - **Contents:** [[Nodes]] (parts), [[Edges]] (joins), [[Hyperedges]] (couplings and tendons), plus values for free

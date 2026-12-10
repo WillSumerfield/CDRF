@@ -4,7 +4,7 @@ tags: [leaf]
 ---
 <!-- wiki -->
 ## Summary
-The graph object (one robot) and every rule a valid graph and space keep.
+The graph object (one robot, held by name in a file's `graphs`) and every rule a valid graph and space keep.
 Plain-words version: [[Concepts/Graph/index|Graph]].
 <!-- /wiki -->
 ## 10. Graph
@@ -13,8 +13,8 @@ What this is → [[Concepts/Graph/index|Graph]]
 <!-- /wiki -->
 
 ```json
-"graph": {"space": {"name": "…", "hash": "sha256:…", "path": "…"}, "parameters": {…}, "shared": {…},
-          "nodes": {…}, "edges": {…}, "hyperedges": {…}}
+"graphs": {"<name>": {"space": {"name": "…", "hash": "sha256:…", "path": "…"}, "parameters": {…}, "shared": {…},
+                      "nodes": {…}, "edges": {…}, "hyperedges": {…}}}
 ```
 
 | Field | Value | Default | Meaning |
@@ -29,7 +29,7 @@ What this is → [[Concepts/Graph/index|Graph]]
 | `edges` | id → edge | `{}` | below |
 | `hyperedges` | id → hyperedge | `{}` | below |
 
-If the file also has a `space`, that is the one, and its name and hash **must** match.
+If the file also has a `space`, that is the one, and every graph's name and hash **must** match it.
 
 **Node:**
 

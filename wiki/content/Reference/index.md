@@ -1,7 +1,7 @@
 ---
 title: Reference
 tags: [node]
-spec_title: CDRF 1.0 — Co-Design Robot Format
+spec_title: CDRF 2.0 — Co-Design Robot Format
 ---
 <!-- wiki -->
 ## Summary

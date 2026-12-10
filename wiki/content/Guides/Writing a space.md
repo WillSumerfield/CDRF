@@ -10,7 +10,7 @@ fixed base and a link that swings on it.
 **1. Name it and set the version.**
 
 ```json
-{"cdrf": "1.0", "space": {"name": "me/arm", "node_types": {}, "edge_types": {}}}
+{"cdrf": "2.0", "space": {"name": "me/arm", "node_types": {}, "edge_types": {}}}
 ```
 
 **2. Add a material** so shapes have mass. See [[Materials]].
@@ -46,12 +46,12 @@ link's own motor.
 **5. Check the space.** Put steps 1–4 together in `arm.cdrf`, with the sections above inside `space`, and run
 `cdrf check arm.cdrf` (or `cdrf.validate`). Fix what it reports; a valid file prints nothing.
 
-**6. Add a graph.** Name the space by its hash (`cdrf hash arm.cdrf`), then the parts and the join. `graph` sits beside `space`, not inside it:
+**6. Add a graph.** Name the space by its hash (`cdrf hash arm.cdrf`), then the parts and the join. `graphs` sits beside `space`, not inside it, and holds each robot by name:
 
 ```json
-"graph": {"space": {"name": "me/arm", "hash": "sha256:…"}, "torso": "base",
-          "nodes": {"base": {"type": "Base"}, "arm": {"type": "Link", "features": {"length": 0.15}}},
-          "edges": {"e0": {"type": "base_link", "parent": "base", "parent_port": "top", "child": "arm"}}}
+"graphs": {"arm": {"space": {"name": "me/arm", "hash": "sha256:…"}, "torso": "base",
+                   "nodes": {"base": {"type": "Base"}, "arm": {"type": "Link", "features": {"length": 0.15}}},
+                   "edges": {"e0": {"type": "base_link", "parent": "base", "parent_port": "top", "child": "arm"}}}}
 ```
 
 **7. Convert.** `cdrf convert arm.cdrf --to mjcf` writes `arm.xml`. Read its sidecar, `arm.xml.json`, for what was

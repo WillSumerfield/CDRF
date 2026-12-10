@@ -51,7 +51,7 @@ follow its links; click again or press Esc to close it. The colours show what ea
 
 ```json
 {
-  "cdrf": "1.0",
+  "cdrf": "2.0",
   "meta": {"description": "A planar walker space: a torso with two leg slots, knees, and flat or ball feet.",
            "license": "Apache-2.0"},
   "space": {
@@ -119,24 +119,26 @@ follow its links; click again or press Esc to close it. The colours show what ea
       {"node_type": "Knee", "expr": "length >= 2 * radius", "description": "a knee is longer than it is wide"}
     ]
   },
-  "graph": {
-    "space": {"name": "examples/walker", "hash": "sha256:c125faa2d46b69282052d993ebf30aa02fa1ad92a428d83eb1e3f35cec101cb8"},
-    "parameters": {"scale": 1.0},
-    "shared": {"Knee": {"radius": 0.006}},
-    "nodes": {
-      "torso": {"type": "Torso", "features": {"anchor": "planar"}},
-      "l0":    {"type": "Knee", "features": {"length": 0.05}},
-      "l1":    {"type": "Knee", "features": {"length": 0.04}},
-      "f0":    {"type": "Foot/Flat"},
-      "r0":    {"type": "Knee"},
-      "f1":    {"type": "Foot/Ball", "features": {"pattern": "spotted"}}
-    },
-    "edges": {
-      "e0": {"type": "torso_knee", "parent": "torso", "parent_port": "slot0", "child": "l0"},
-      "e1": {"type": "knee_knee",  "parent": "l0", "child": "l1"},
-      "e2": {"type": "knee_foot",  "parent": "l1", "child": "f0"},
-      "e3": {"type": "torso_knee", "parent": "torso", "parent_port": "slot1", "child": "r0", "initial": [-0.5]},
-      "e4": {"type": "knee_foot",  "parent": "r0", "child": "f1"}
+  "graphs": {
+    "walker": {
+      "space": {"name": "examples/walker", "hash": "sha256:c125faa2d46b69282052d993ebf30aa02fa1ad92a428d83eb1e3f35cec101cb8"},
+      "parameters": {"scale": 1.0},
+      "shared": {"Knee": {"radius": 0.006}},
+      "nodes": {
+        "torso": {"type": "Torso", "features": {"anchor": "planar"}},
+        "l0":    {"type": "Knee", "features": {"length": 0.05}},
+        "l1":    {"type": "Knee", "features": {"length": 0.04}},
+        "f0":    {"type": "Foot/Flat"},
+        "r0":    {"type": "Knee"},
+        "f1":    {"type": "Foot/Ball", "features": {"pattern": "spotted"}}
+      },
+      "edges": {
+        "e0": {"type": "torso_knee", "parent": "torso", "parent_port": "slot0", "child": "l0"},
+        "e1": {"type": "knee_knee",  "parent": "l0", "child": "l1"},
+        "e2": {"type": "knee_foot",  "parent": "l1", "child": "f0"},
+        "e3": {"type": "torso_knee", "parent": "torso", "parent_port": "slot1", "child": "r0", "initial": [-0.5]},
+        "e4": {"type": "knee_foot",  "parent": "r0", "child": "f1"}
+      }
     }
   }
 }
@@ -146,7 +148,7 @@ follow its links; click again or press Esc to close it. The colours show what ea
 
 | Path | What it says | More |
 |---|---|---|
-| `{ }` | A CDRF file is JSON. It holds a `space`, a `graph`, or both, as here. Unknown keys are refused, except inside a space's `config`. | [[01 Terms and files\|Terms and files]] |
+| `{ }` | A CDRF file is JSON. It holds a `space`, named `graphs`, or both, as here. Unknown keys are refused, except inside a space's `config`. | [[01 Terms and files\|Terms and files]] |
 | `cdrf` | The version of the format this file is written in. | [[01 Terms and files\|Terms and files]] |
 | `meta` | Notes about the file. They sit outside the space, so they never change its hash. | [[01 Terms and files\|Terms and files]] |
 | `space` | The catalogue: every kind of part, every join allowed between them, and the rules. It describes every robot you may build, not one robot. | [[Concepts/Space/index\|Space]] |
@@ -177,13 +179,13 @@ follow its links; click again or press Esc to close it. The colours show what ea
 | `space.edge_types.knee_foot` | Any foot may go on the end of a knee. `"driver": "parent"` means that knee's motor turns the hinge, so a foot needs no motor. | [[Joints]], [[Patterns]] |
 | `space.edge_types.knee_knee` | A knee may hang off another knee, on a hinge. `"driver": "child"` means the lower knee's motor turns it. | [[Joints]] |
 | `space.constraints` | A rule every robot must keep: a knee must be at least as long as it is wide. | [[Constraints]] |
-| `graph` | One robot built from the space: its parts, its joins and its values. | [[Concepts/Graph/index\|Graph]] |
-| `graph.space` | Which space this robot uses. The hash is the space's fingerprint: if the catalogue changes, it no longer matches and `cdrf check` says so. | [[Space hash]] |
-| `graph.parameters` | The scale this robot uses. | [[Parameters]] |
-| `graph.shared` | One radius for all of this robot's knees. | [[Feature values]] |
-| `graph.nodes` | The six parts in the picture. Each names its type and sets any features it needs to; the rest take their defaults. | [[Nodes]] |
-| `graph.edges` | The five joins in the picture. Each names its edge type and the two parts. Ports default to the parent's `out` and the child's `in`. | [[Edges]] |
-| `graph.edges.e3.initial` | This hinge starts at −0.5 rad instead of the edge type's 0.5. There is one entry per joint. | [[Edges]] |
+| `graphs.walker` | One robot built from the space, named `walker`: its parts, its joins and its values. A file may hold many. | [[Concepts/Graph/index\|Graph]] |
+| `graphs.walker.space` | Which space this robot uses. The hash is the space's fingerprint: if the catalogue changes, it no longer matches and `cdrf check` says so. | [[Space hash]] |
+| `graphs.walker.parameters` | The scale this robot uses. | [[Parameters]] |
+| `graphs.walker.shared` | One radius for all of this robot's knees. | [[Feature values]] |
+| `graphs.walker.nodes` | The six parts in the picture. Each names its type and sets any features it needs to; the rest take their defaults. | [[Nodes]] |
+| `graphs.walker.edges` | The five joins in the picture. Each names its edge type and the two parts. Ports default to the parent's `out` and the child's `in`. | [[Edges]] |
+| `graphs.walker.edges.e3.initial` | This hinge starts at −0.5 rad instead of the edge type's 0.5. There is one entry per joint. | [[Edges]] |
 
 ### Try it
 Run these in the folder that holds `examples/`:

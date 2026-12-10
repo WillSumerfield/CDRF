@@ -22,15 +22,15 @@ mjcf.save(mjcf.convert(r), "out/walker.xml") # file + meshes + sidecar
 ## Details
 | Call | Does |
 |---|---|
-| `cdrf.read(path \| text \| dict, schema=True)` | parse and schema-check, raising `ValidationError` on a broken schema (`schema=False` skips the check, for JSON a program built itself); returns a `CDRF` (`space`, `graph`, `meta`, `base`) |
+| `cdrf.read(path \| text \| dict, schema=True)` | parse and schema-check, raising `ValidationError` on a broken schema (`schema=False` skips the check, for JSON a program built itself); returns a `CDRF` (`space`, `graphs` by name, `meta`, `base`) |
 | `cdrf.write(doc)` / `cdrf.save(doc, path)` | to JSON text / to a file, copying its assets beside it |
-| `cdrf.validate(doc, search=())` | every problem, as `Problem` strings with a `pointer`; the graph is checked only once its space is valid |
+| `cdrf.validate(doc, search=())` | every problem, as `Problem` strings with a `pointer`; the graphs are checked only once the space is valid |
 | `cdrf.check(doc)` | raise `ValidationError` unless valid |
 | `cdrf.space_hash(space)` | the [[Space hash]] |
-| `cdrf.resolve(doc, search=(), check_space=True)` | a `Resolved`: see [[Resolve]] |
-| `cdrf.resolve_many(docs, search=(), check_space=True)` | a `ResolvedBatch` of graphs of one space; `batch[i]` is a `Resolved`: see [[Resolve]] |
+| `cdrf.resolve(doc, name=None, search=(), check_space=True)` | graph `name` (default: the only one) as a `Resolved`: see [[Resolve]] |
+| `cdrf.resolve_many(doc, names=None, search=(), check_space=True)` | a `ResolvedBatch` of `doc`'s graphs `names` (default: all); `batch[i]` is graph `names[i]` as a `Resolved`: see [[Resolve]] |
 | `Resolved.layout()` | the tree: see [[Layout]] |
-| `cdrf.convert.<vsim\|mjcf\|urdf>.convert(doc_or_resolved, strict=False)` | a body object with the file text and its sidecar; VSim also takes `frames="base"\|"joint"`, and `names=` / `order=` callables that rename and sort its elements |
+| `cdrf.convert.<vsim\|mjcf\|urdf>.convert(doc_or_resolved, strict=False)` (a doc must hold one graph) | a body object with the file text and its sidecar; VSim also takes `frames="base"\|"joint"`, and `names=` / `order=` callables that rename and sort its elements |
 | `cdrf.convert.<…>.save(body, path)` | write the file and `<path>.json`; MJCF and URDF also copy meshes beside it |
 
 Import a converter before using it: `from cdrf.convert import vsim`.

@@ -30,23 +30,23 @@ graph order), `collision`, and `torso`. `r.layout()` gives the [[Layout]].
 `search=[dirs]` tells it where to look for a graph's space, or imports, by name and hash.
 
 ### Many graphs at once
-`cdrf.resolve_many(docs)` resolves a batch of graphs of one space together, as a search algorithm needs for a
+`cdrf.resolve_many(doc, names)` resolves a batch of a document's graphs together, as a search algorithm needs for a
 population. It groups the batch's elements: every node of one type, every edge of one type between two node
 groups, every hyperedge of one type and member groups. It evaluates each field once per group, with each formula
 running on numpy arrays across the group's rows. On 720 random codesigner bodies this is about 0.2 ms a body,
 against about 3 ms one at a time.
 
 ```python
-batch = cdrf.resolve_many(docs)         # docs: CDRF documents sharing one space
-batch[3].nodes["l0"].body.mass          # graph 3 as a Resolved, built on first use
+batch = cdrf.resolve_many(doc, names)   # names: graphs of doc; None for all
+batch[3].nodes["l0"].body.mass          # graph names[3] as a Resolved, built on first use
 knees = next(g for g in batch.nodes if g.type == "Knee")
 knees.rec.ports["out"].p                # (n, 3): the port for every knee in the batch
 knees.gidx                              # the graph of each row
 ```
 
 In a group, a value that is the same for every row stays a plain Python value, exactly what a single resolve
-gives. A value that differs is a numpy array whose first axis is the row. `cdrf.resolve(doc)` is a batch of one.
-A batch checks the same rules as a single resolve, and each problem is headed `graph <i>:`.
+gives. A value that differs is a numpy array whose first axis is the row. `cdrf.resolve(doc, name)` is a batch of one.
+A batch checks the same rules as a single resolve, and each problem is headed `graph '<name>':` and points into `/graphs/<name>`.
 
 ## Rules
 - Resolving refuses an invalid graph; it never half-resolves. A batch with one invalid graph is refused whole.

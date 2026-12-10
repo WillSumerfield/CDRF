@@ -13,7 +13,7 @@ the graph:
 
 ```json
 "node_types": {"Torso": {"torso": true, …}},
-"graph": {"torso": "torso", "nodes": {"torso": {"type": "Torso", …}}, …}
+"graphs": {"walker": {"torso": "torso", "nodes": {"torso": {"type": "Torso", …}}, …}}
 ```
 
 ## Details

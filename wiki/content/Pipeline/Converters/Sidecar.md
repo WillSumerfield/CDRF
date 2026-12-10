@@ -7,7 +7,7 @@ No simulator file can hold everything CDRF can describe. The sidecar is a small 
 output (`walker.vsim` → `walker.vsim.json`) that reports what was lost or changed. A slice of the walker's VSim sidecar:
 
 ```json
-{"cdrf": "1.0", "target": "vsim",
+{"cdrf": "2.0", "target": "vsim",
  "space": {"name": "examples/walker", "hash": "sha256:c125…"},
  "applied": {},
  "user_features": {"f1": {"pattern": "spotted"}},
