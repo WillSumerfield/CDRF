@@ -24,7 +24,7 @@ another: nested lists of node types, such as a starting limb `["Hip", ["Knee", [
   type. CDRF gives the shape no meaning; the [[Chain profile]] reads a child per out port.
 - **Read by name.** Any [[Expressions|expression]] in the space can read a parameter by its bare name (`scale`).
 - **Imported** parameters are `alias:name`, set in a graph as `"acme:scale"`.
-- **`codesigner:`** parameters configure codesigner's File library; see [[Chain profile]].
+- **`codesigner:`** parameters configure codesigner's morphology library; see [[Chain profile]].
 
 ## Rules
 - A feature may not share a name with a parameter, so a bare name is never ambiguous.

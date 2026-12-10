@@ -21,7 +21,7 @@ illustration):
 
 ## Rules
 - A graph edge whose `where` is false is invalid.
-- The [[Chain profile]] forbids `where`.
+- The [[Chain profile]] allows a `where` that reads only `parent.entry` and `child.entry`.
 
 ## Reference
 - [[Reference/05 Materials and edge types#7.2 Edge types|§7.2 Edge types]]
