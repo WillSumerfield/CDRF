@@ -393,16 +393,24 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, keep_bodies: bool = 
 
     welded = base.anchor is not None and not base.anchor.joints
 
+    welds: dict[str, str] = {}
+    overs: dict[str, Optional[str]] = {}
+
+    def weld(link: str) -> str:
+        if link not in welds:
+            welds[link] = t.weld(r, link)
+        return welds[link]
+
     def over(w: str) -> Optional[str]:
         """The weld `w` hangs on, `None` for the world or a stage."""
-        if w == t.base or len(r.edges[t.tree_link[w][0]].joints) > 1:
-            return None
-        return t.weld(r, t.tree_link[w][1])
+        if w not in overs:
+            overs[w] = None if w == t.base or len(r.edges[t.tree_link[w][0]].joints) > 1 else weld(t.tree_link[w][1])
+        return overs[w]
 
     def skips(a: str, b: str) -> bool:
         """Whether MuJoCo skips `a`-`b` itself: rigidly joined, or one's weld hangs on the other's, unless that is
         the world's."""
-        wa, wb = t.weld(r, a), t.weld(r, b)
+        wa, wb = weld(a), weld(b)
         return wa == wb or (not (welded and t.base in (wa, wb)) and (over(wa) == wb or over(wb) == wa))
 
     # exclusions, except between a body and its parent where MuJoCo already skips them

@@ -25,9 +25,9 @@ def quat_matrix(x: float, y: float, z: float, w: float) -> Mat:
 
 
 def matmul(a: Mat, b: Mat) -> Mat:
-    (a0, a1, a2), (b0, b1, b2) = a, b
-    return [[r[0] * b0[0] + r[1] * b1[0] + r[2] * b2[0], r[0] * b0[1] + r[1] * b1[1] + r[2] * b2[1],
-             r[0] * b0[2] + r[1] * b1[2] + r[2] * b2[2]] for r in (a0, a1, a2)]
+    (b00, b01, b02), (b10, b11, b12), (b20, b21, b22) = b
+    return [[r0 * b00 + r1 * b10 + r2 * b20, r0 * b01 + r1 * b11 + r2 * b21, r0 * b02 + r1 * b12 + r2 * b22]
+            for r0, r1, r2 in a]
 
 
 def transpose(a: Mat) -> Mat:
@@ -36,7 +36,8 @@ def transpose(a: Mat) -> Mat:
 
 def mat_vec(a: Mat, x) -> Vec:
     x0, x1, x2 = x
-    return tuple(r[0] * x0 + r[1] * x1 + r[2] * x2 for r in a)
+    (a00, a01, a02), (a10, a11, a12), (a20, a21, a22) = a
+    return (a00 * x0 + a01 * x1 + a02 * x2, a10 * x0 + a11 * x1 + a12 * x2, a20 * x0 + a21 * x1 + a22 * x2)
 
 
 def quat_of(R: Mat) -> tuple[float, float, float, float]:
@@ -75,14 +76,16 @@ class Tf:
         return Tf(matmul(self.R, o.R), self.apply(o.p))
 
     def apply(self, x) -> Vec:
-        return tuple(a + b for a, b in zip(mat_vec(self.R, x), self.p))
+        (r0, r1, r2), (p0, p1, p2) = mat_vec(self.R, x), self.p
+        return (r0 + p0, r1 + p1, r2 + p2)
 
     def rotate(self, x) -> Vec:
         return mat_vec(self.R, x)
 
     def inverse(self) -> "Tf":
         Rt = transpose(self.R)
-        return Tf(Rt, tuple(-c for c in mat_vec(Rt, self.p)))
+        c0, c1, c2 = mat_vec(Rt, self.p)
+        return Tf(Rt, (-c0, -c1, -c2))
 
     @property
     def quat(self) -> tuple[float, float, float, float]:
