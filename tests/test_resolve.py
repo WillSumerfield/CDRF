@@ -196,25 +196,25 @@ def test_imports_qualify_names_and_read_their_own_parameters():
     assert frozenset(("p", "i")) in r.collision.excluded
 
 
-def test_the_graph_torso_is_the_base():
+def test_the_graph_root_is_the_base():
     from cdrf_testutil import arm_graph, arm_space
-    s = arm_space(torso=True)
-    s["node_types"]["Arm"]["torso"] = True
+    s = arm_space(root=True)
+    s["node_types"]["Arm"]["root"] = True
     g = arm_graph("Tip")
     assert cdrf.resolve(make(s, g)).layout().base == "t"
-    r = cdrf.resolve(make(s, {**g, "torso": "a"}))
-    assert r.torso == "a" and r.layout().base == "a" and r.layout().tree["t"] == ("a", True)
+    r = cdrf.resolve(make(s, {**g, "root": "a"}))
+    assert r.root == "a" and r.layout().base == "a" and r.layout().tree["t"] == ("a", True)
 
 
-@pytest.mark.parametrize("torso, match", [("x", "no node 'x'"), ("e", "not of a torso type")])
-def test_a_bad_torso_is_refused(torso, match):
+@pytest.mark.parametrize("root, match", [("x", "no node 'x'"), ("e", "not of a root type")])
+def test_a_bad_root_is_refused(root, match):
     from cdrf_testutil import arm_graph, arm_space
     with pytest.raises(cdrf.ValidationError, match=match):
-        cdrf.resolve(make(arm_space(torso=True), {**arm_graph("Tip"), "torso": torso}))
+        cdrf.resolve(make(arm_space(root=True), {**arm_graph("Tip"), "root": root}))
 
 
-def test_torso_false_keeps_the_hash():
+def test_root_false_keeps_the_hash():
     from cdrf_testutil import arm_space
     plain = cdrf.read({"cdrf": "2.0", "space": arm_space()}).space
-    flagged = cdrf.read({"cdrf": "2.0", "space": arm_space(torso=False)}).space
+    flagged = cdrf.read({"cdrf": "2.0", "space": arm_space(root=False)}).space
     assert cdrf.space_hash(plain) == cdrf.space_hash(flagged)

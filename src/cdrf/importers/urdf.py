@@ -145,7 +145,7 @@ def read_urdf(source: Union[str, Path], name: Optional[str] = None) -> tuple[CDR
         if body:
             nt["body"] = body
         if ln == root:
-            nt["torso"] = True
+            nt["root"] = True
             if anchor is not None:
                 nt["features"] = {"anchor": {"type": "anchor", "default": "source", "values": {"source": anchor}}}
             else:

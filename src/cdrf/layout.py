@@ -11,7 +11,7 @@ from .frames import Tf
 class Layout:
     """A resolved graph laid out as trees.
 
-    - `bases`: one base per connected component, the first the graph's base (its torso, else the first anchored
+    - `bases`: one base per connected component, the first the graph's base (its root, else the first anchored
       node, else the first node).
     - `order`: node ids in visit order, component by component, each base first.
     - `tree`: `{node id: (edge id, inverted)}` for every non-base node, the edge it was reached by; `inverted`
@@ -49,8 +49,8 @@ def layout(r) -> Layout:
     seen, order, tree, used, bases, pose = set(), [], {}, set(), [], {}
     pending = list(r.nodes)
     anchored = [n for n, rn in r.nodes.items() if rn.anchor is not None]
-    if r.torso is not None:
-        anchored = [r.torso, *(n for n in anchored if n != r.torso)]
+    if r.root is not None:
+        anchored = [r.root, *(n for n in anchored if n != r.root)]
     while len(seen) < len(r.nodes):
         rest = [n for n in pending if n not in seen]
         base = next((n for n in anchored if n not in seen), rest[0])

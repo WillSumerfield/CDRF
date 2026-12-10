@@ -248,7 +248,7 @@ def read_mjcf(source: Union[str, Path, "mujoco.MjSpec"], name: Optional[str] = N
         if sites:
             nt["sites"] = sites
         if b == root:
-            nt["torso"] = True
+            nt["root"] = True
             anchor = _anchor(m, b, jname, rep)
             if anchor is not None:
                 nt["features"] = {"anchor": {"type": "anchor", "default": "source", "values": {"source": anchor}}}

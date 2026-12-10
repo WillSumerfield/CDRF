@@ -200,7 +200,7 @@ def _join_problems(reg: Registry, et_name: str, pt: str, pp: str, ct: str, cp: s
 def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> list[Problem]:
     """The structural rules of SPEC §10.1 for `doc`'s graphs `names` (default all), without resolving them: their
     space ref (1), types (2), edge ends, ports, patterns and `where` (4), one edge per port (5), hyperedge members
-    and roles (6, members only) and the torso (9). No value domains, expressions, bodies or constraints: a graph
+    and roles (6, members only) and the root (9). No value domains, expressions, bodies or constraints: a graph
     that passes may still fail `validate`. Assumes the space itself is valid.
 
     A `where` whose scope holds an expression (a derived feature) is left to `validate`.
@@ -297,11 +297,11 @@ def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> li
                 t = pool[mid].type
                 if t not in reg.quiet_match(ctx, m.node if kind == "node" else m.edge, kind):
                     add(w + f"/members/{role}", f"role {role} doesn't take {kind} type {t}")
-        if g.torso is not None:
-            if g.torso not in nodes:
-                add("/torso", f"no node {g.torso!r}")
-            elif g.torso in types and not types[g.torso].torso:
-                add("/torso", f"node {g.torso!r} ({nodes[g.torso].type}) is not of a torso type")
+        if g.root is not None:
+            if g.root not in nodes:
+                add("/root", f"no node {g.root!r}")
+            elif g.root in types and not types[g.root].root:
+                add("/root", f"node {g.root!r} ({nodes[g.root].type}) is not of a root type")
     return probs
 
 

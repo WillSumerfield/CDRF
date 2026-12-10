@@ -248,7 +248,7 @@ class Resolved:
     - `materials`: every material's numbers, by qualified name.
     - `nodes`, `edges`, `hyperedges`: in graph order.
     - `collision`: the collision rules.
-    - `torso`: the node the graph names as its torso, or `None`.
+    - `root`: the node the graph names as its root, or `None`.
     - `settings`: the space's scene-wide settings (SPEC §7.3): `integrator` (or `None`) and `coupling` (its set
       `solref`, `solimp`).
     """
@@ -259,7 +259,7 @@ class Resolved:
     edges: dict[str, REdge]
     hyperedges: dict[str, RHyperedge]
     collision: RCollision
-    torso: Optional[str] = None
+    root: Optional[str] = None
     settings: dict = field(default_factory=dict)
 
     def layout(self):
@@ -1574,7 +1574,7 @@ class ResolvedBatch:
     - `nodes`, `edges`, `hyperedges`: the groups (`type`, `ids`, `gidx` the graph of each row, `feats`, `rec`). A
       single graph is resolved in groups of one, all plain Python.
     - `order`: per graph, `(nodes, edges, hyperedges)`, each `{id: (group, row)}` in graph order.
-    - `collision`: per graph; `torso`: per graph; `settings`: the space's scene-wide settings.
+    - `collision`: per graph; `root`: per graph; `settings`: the space's scene-wide settings.
     """
     space: tuple[str, str]
     parameters: list[dict]
@@ -1584,7 +1584,7 @@ class ResolvedBatch:
     hyperedges: list[_Hyper]
     order: list[tuple[dict, dict, dict]]
     collision: list[RCollision]
-    torso: list[Optional[str]]
+    root: list[Optional[str]]
     settings: dict
     _views: dict = field(default_factory=dict, repr=False)
 
@@ -1599,7 +1599,7 @@ class ResolvedBatch:
             self._views[i] = Resolved(
                 self.space, self.parameters[i], {q: _row(m, i) for q, m in self.materials.items()},
                 {nid: g.row(r) for nid, (g, r) in ns.items()}, {eid: g.row(r) for eid, (g, r) in es.items()},
-                {hid: g.row(r) for hid, (g, r) in hs.items()}, self.collision[i], self.torso[i], self.settings)
+                {hid: g.row(r) for hid, (g, r) in hs.items()}, self.collision[i], self.root[i], self.settings)
         return self._views[i]
 
     def __iter__(self):
@@ -1704,12 +1704,12 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
                   for g, graph in enumerate(graphs)]
 
     for g, graph in enumerate(graphs):
-        if graph.torso is not None:
-            w = gw[g] + pointer("torso")
-            if graph.torso not in (graph.nodes or {}):
-                rep.add(w, f"{glabels[g]}no node {graph.torso!r}")
-            elif graph.torso in where[g] and not reg.node_types[where[g][graph.torso][0].type][0].torso:
-                rep.add(w, f"{glabels[g]}node {graph.torso!r} ({where[g][graph.torso][0].type}) is not of a torso "
+        if graph.root is not None:
+            w = gw[g] + pointer("root")
+            if graph.root not in (graph.nodes or {}):
+                rep.add(w, f"{glabels[g]}no node {graph.root!r}")
+            elif graph.root in where[g] and not reg.node_types[where[g][graph.root][0].type][0].root:
+                rep.add(w, f"{glabels[g]}node {graph.root!r} ({where[g][graph.root][0].type}) is not of a root "
                            f"type")
 
     # edges, grouped by type, end types and ports
@@ -1895,7 +1895,7 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
         return None, rep.problems
     materials = {q: R.material(q) for q in reg.materials}
     return ResolvedBatch((reg.root.space.name, reg.hash), plist, materials, node_groups, edge_groups, hyper_groups,
-                         list(zip(node_order, edge_order, hyper_order)), collision, [gr.torso for gr in graphs],
+                         list(zip(node_order, edge_order, hyper_order)), collision, [gr.root for gr in graphs],
                          R.settings), []
 
 

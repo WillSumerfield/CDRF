@@ -185,21 +185,21 @@ class GraphBuilder:
         self.hyperedges: dict[str, Hyperedge] = {}
         self.parameters: dict[str, Any] = {}
         self.shared: dict[str, dict] = {}
-        self.torso: Optional[str] = None
+        self.root: Optional[str] = None
 
     def node(self, id: str, type: str, features: Optional[dict] = None, merge_rigid: Optional[bool] = None,
-             torso: bool = False) -> str:
+             root: bool = False) -> str:
         """Add node `id` of `type`; returns `id`.
 
         - `features`: its free feature values.
         - `merge_rigid`: as `Node.merge_rigid`.
-        - `torso`: make it the graph's torso.
+        - `root`: make it the graph's root.
         """
         if id in self.nodes:
             raise ValueError(f"node {id!r} already added")
         self.nodes[id] = Node(type, features or None, merge_rigid)
-        if torso:
-            self.torso = id
+        if root:
+            self.root = id
         return id
 
     def edge(self, parent: str, child: str, parent_port: str = "out", child_port: str = "in",
@@ -237,6 +237,6 @@ class GraphBuilder:
 
     def build(self) -> Graph:
         """The graph, naming the document's space."""
-        return Graph(ref(self.doc), self.torso, self.parameters or None,
+        return Graph(ref(self.doc), self.root, self.parameters or None,
                      {k: dict(v) for k, v in self.shared.items()} or None, dict(self.nodes) or None,
                      dict(self.edges) or None, dict(self.hyperedges) or None)

@@ -1523,7 +1523,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "torso": {
+        "root": {
           "type": "boolean"
         },
         "features": {
@@ -2109,7 +2109,7 @@
         "space": {
           "$ref": "#/$defs/space_ref"
         },
-        "torso": {
+        "root": {
           "$ref": "#/$defs/id"
         },
         "parameters": {

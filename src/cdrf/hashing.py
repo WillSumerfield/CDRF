@@ -60,8 +60,8 @@ def canonical(space: Space) -> dict:
     _features(s.get("parameters"))
     for nt in (s.get("node_types") or {}).values():
         nt.pop("description", None)
-        if nt.get("torso") is False:  # the default; dropped, not written out, so flagless spaces keep their hash
-            del nt["torso"]
+        if nt.get("root") is False:  # the default; dropped, not written out, so flagless spaces keep their hash
+            del nt["root"]
         _features(nt.get("features"))
         if "ports" in nt:
             nt["ports"] = {k: _frame(f) for k, f in nt["ports"].items()}

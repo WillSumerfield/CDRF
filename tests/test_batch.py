@@ -114,9 +114,9 @@ def test_a_failing_row_fails_alone():
         "Seg": {"features": {"k": {"type": "real", "default": 1.0, "min": -1.0, "max": 1.0}},
                 "ports": {"in": {}, "out": {"xyz": ["${k > 0 ? sqrt(k) : 0.1}", 0, 0]}},
                 "body": {"collision": [{"sphere": {"radius": "${0.01 / k}"}, "density": 1000}]}},
-        "Root": {"ports": {"s": {}}, "torso": True}},
+        "Root": {"ports": {"s": {}}, "root": True}},
         "edge_types": {"r": {"parent": "Root", "parent_port": "s", "child": "Seg"}}}
-    graph = lambda k: {"torso": "r", "nodes": {"r": {"type": "Root"}, "s": {"type": "Seg", "features": {"k": k}}},
+    graph = lambda k: {"root": "r", "nodes": {"r": {"type": "Root"}, "s": {"type": "Seg", "features": {"k": k}}},
                        "edges": {"e": {"type": "r", "parent": "r", "child": "s", "parent_port": "s"}}}
     base = make(space, graph(0.25))
     ref = base.graphs["g"].space

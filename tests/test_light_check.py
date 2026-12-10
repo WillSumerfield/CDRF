@@ -25,7 +25,7 @@ CASES = {
     "where false": lambda g, s: (s["edge_types"]["knee_foot"].update(where="child.pattern == 'plain'",
                                                                      child="Foot/Ball"),
                                  g["nodes"]["f0"].update(type="Foot/Ball")),
-    "torso not a torso type": lambda g, s: g.update(torso="l0"),
+    "root not a root type": lambda g, s: g.update(root="l0"),
 }
 
 

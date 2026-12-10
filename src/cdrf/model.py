@@ -340,7 +340,7 @@ class NodeType:
     sites: Optional[dict[str, Site]] = None
     body: Optional[Body] = None
     drives: Optional[dict[str, Drive]] = None
-    torso: Optional[bool] = None
+    root: Optional[bool] = None
     description: Optional[str] = None
 
 
@@ -501,7 +501,7 @@ class Hyperedge:
 @dataclass(frozen=True)
 class Graph:
     space: SpaceRef
-    torso: Optional[str] = None
+    root: Optional[str] = None
     parameters: Optional[dict] = None
     shared: Optional[dict[str, dict]] = None
     nodes: Optional[dict[str, Node]] = None

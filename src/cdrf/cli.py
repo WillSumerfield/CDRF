@@ -115,7 +115,7 @@ def _inspect_graph(name: str, r) -> None:
     - `r`: the graph, resolved.
     """
     print(f"graph {name}: {len(r.nodes)} nodes, {len(r.edges)} edges, {len(r.hyperedges)} hyperedges"
-          + (f", torso {r.torso}" if r.torso else ""))
+          + (f", root {r.root}" if r.root else ""))
     for n in r.nodes.values():
         print(f"  {n.id}: {n.type}" + (f", anchor {n.anchor.option}" if n.anchor else ""))
     for e in r.edges.values():
