@@ -52,12 +52,15 @@ def schema_problems(data) -> list[Problem]:
     return out
 
 
-def read(source: Union[str, Path, dict]) -> CDRF:
+def read(source: Union[str, Path, dict], schema: bool = True) -> CDRF:
     """Read a `.cdrf` document.
 
     - `source`: a path, JSON text, or already-parsed JSON. A path sets `CDRF.base` to its directory.
+    - `schema`: check `source` against the JSON schema. Pass `False` only for JSON a program built itself; the
+      first check imports `jsonschema`, which can take a second.
 
-    Raises `ValidationError` when the JSON breaks the schema. Semantic rules are checked by `validate`.
+    Raises `ValidationError` when `schema` is set and the JSON breaks the schema. Semantic rules are checked by
+    `validate`.
     """
     base = None
     if isinstance(source, dict):
@@ -68,7 +71,7 @@ def read(source: Union[str, Path, dict]) -> CDRF:
             path = Path(source)
             text, base = path.read_text(encoding="utf-8"), path.resolve().parent
         data = json.loads(text)
-    problems = schema_problems(data)
+    problems = schema_problems(data) if schema else []
     if problems:
         raise ValidationError(problems)
     doc = decode(CDRF, data)

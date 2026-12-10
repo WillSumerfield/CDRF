@@ -38,6 +38,10 @@ def test_schema_failure_names_its_pointer(walker):
     assert any(p.pointer == "/space/node_types/Knee" and "drivez" in p.message for p in e.value.problems)
 
 
+def test_reading_without_the_schema_decodes_the_same_document(walker):
+    assert cdrf.read(walker, schema=False) == cdrf.read(walker)
+
+
 def test_writer_keeps_scalar_arrays_on_one_line(walker):
     text = cdrf.write(cdrf.read(walker))
     assert '"size": [0.02, 0.012, 0.004]' in text
