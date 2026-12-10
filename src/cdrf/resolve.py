@@ -849,7 +849,7 @@ def feature_values(decl: Optional[dict], given: Optional[dict], shared: Optional
             elif f.fixed:
                 rep.add(w, f"{label}{name!r} is fixed")
             elif f.shared:
-                rep.add(w, f"{label}{name!r} is shared: set it in graph.shared")
+                rep.add(w, f"{label}{name!r} is shared: set it in the graph's shared")
             elif (msg := domain_problem(f, v)) is not None:
                 rep.add(w, f"{label}{msg}")
     return out

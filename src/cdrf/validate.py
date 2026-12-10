@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import itertools
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, Optional
 
 from .files import Problem, ValidationError, pointer
 from .model import CDRF, Edge
@@ -159,19 +159,149 @@ def space_problems(reg: Registry) -> list[Problem]:
     return rep.problems
 
 
-def validate(doc: CDRF, search: Iterable = ()) -> list[Problem]:
+def validate(doc: CDRF, search: Iterable = (), names: Optional[Iterable[str]] = None,
+             full: bool = True) -> list[Problem]:
     """Every problem with `doc`: its space's (if it has one), then its graphs' (if it has any and its space is
     valid). Empty when valid.
 
     - `search`: directories to look in for spaces by name and hash.
+    - `names`: the graphs to check; `None` for all.
+    - `full`: `False` checks only the graphs' structure (`graph_structure_problems`), trusting the space: for a
+      search that has checked its space once and checks many candidate graphs.
     """
+    if not full:
+        return graph_structure_problems(doc, names, search) if doc.graphs else []
     probs = []
     if doc.space is not None:
         probs = space_problems(load(doc.space, doc.base, search))
         if probs:
             return probs
     if doc.graphs:
-        _, probs = _resolve_many(doc, None, search, check_space=doc.space is None)
+        _, probs = _resolve_many(doc, names, search, check_space=doc.space is None)
+    return probs
+
+
+_JOINS: dict[int, tuple] = {}  # id(registry) → (registry, {join: its problems})
+
+
+def _join_problems(reg: Registry, et_name: str, pt: str, pp: str, ct: str, cp: str) -> list:
+    """`(pointer suffix, message)` for each way edge type `et_name` refuses joining `pt.pp` to `ct.cp`."""
+    et, ctx = reg.edge_types[et_name]
+    out = []
+    for end, t, pat in (("parent", pt, et.parent), ("child", ct, et.child)):
+        if t not in reg.quiet_match(ctx, pat, "node"):
+            out.append((f"/{end}", f"edge type {et_name} doesn't take {end} type {t}"))
+    for end, port, pat, dflt in (("parent", pp, et.parent_port, "out"), ("child", cp, et.child_port, "in")):
+        if not _port_matches(pat, port, dflt):
+            out.append((f"/{end}_port", f"edge type {et_name} doesn't take {end} port {port!r}"))
+    return out
+
+
+def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> list[Problem]:
+    """The structural rules of SPEC §10.1 for `doc`'s graphs `names` (default all), without resolving them: their
+    space ref (1), types (2), edge ends, ports, patterns and `where` (4), one edge per port (5), hyperedge members
+    and roles (6, members only) and the torso (9). No value domains, expressions, bodies or constraints: a graph
+    that passes may still fail `validate`. Assumes the space itself is valid.
+
+    A `where` whose scope holds an expression (a derived feature) is left to `validate`.
+    """
+    from . import expr as X
+    from .hashing import space_hash
+    from .resolve import graph_names
+    names = graph_names(doc, names)
+    reg = load(doc.space, doc.base, search)
+    memo = _JOINS.get(id(reg))
+    if memo is None or memo[0] is not reg:
+        if len(_JOINS) >= 64:
+            _JOINS.clear()
+        memo = _JOINS[id(reg)] = (reg, {})
+    memo = memo[1]
+    h, G = space_hash(doc.space), len(names)
+    probs = []
+    for name in names:
+        g, gw, lab = doc.graphs[name], pointer("graphs", name), f"graph {name!r}: " if G > 1 else ""
+        add = lambda w, m: probs.append(Problem(gw + w, lab + m))
+        if (g.space.name, g.space.hash) != (doc.space.name, h):
+            add("/space", f"names {g.space.name!r} {g.space.hash}; the file's space is {doc.space.name!r} {h}")
+        nodes = g.nodes or {}
+        types = {}
+        for nid, n in nodes.items():
+            if n.type in reg.node_types:
+                types[nid] = reg.node_types[n.type][0]
+            else:
+                add(pointer("nodes", nid, "type"), f"no node type {n.type!r}")
+        params = None
+        used = {}
+        for eid, e in (g.edges or {}).items():
+            w = "/edges/" + eid
+            ok = e.type in reg.edge_types
+            if not ok:
+                add(w + "/type", f"no edge type {e.type!r}")
+            for end, port in (("parent", e.ports[0]), ("child", e.ports[1])):
+                nid = getattr(e, end)
+                if nid not in nodes:
+                    add(w + f"/{end}", f"no node {nid!r}")
+                    ok = False
+                elif nid in types and port not in (types[nid].ports or {}):
+                    add(w + f"/{end}_port", f"node {nid!r} ({nodes[nid].type}) has no port {port!r}")
+                    ok = False
+                else:
+                    if (nid, port) in used:
+                        add(w, f"port {nid}.{port} already carries edge {used[(nid, port)]!r}")
+                    used[(nid, port)] = eid
+            if not ok or e.parent not in types or e.child not in types:
+                continue
+            pt, ct = nodes[e.parent].type, nodes[e.child].type
+            key = (e.type, pt, e.ports[0], ct, e.ports[1])
+            if key not in memo:
+                memo[key] = _join_problems(reg, *key)
+            for suffix, m in memo[key]:
+                add(w + suffix, m)
+            et = reg.edge_types[e.type][0]
+            fine = not memo[key]
+            if not fine or et.where is None:
+                continue
+            if params is None:
+                params = {q: f.value if f.fixed else (g.parameters or {}).get(q, f.default)
+                          for q, (f, _) in reg.parameters.items()}
+            shared = g.shared or {}
+            ctx = reg.edge_types[e.type][1]
+            scope = {**params_scope(ctx, params), **feature_values(et.features, e.features, shared.get(e.type), None, "")}
+            for end, nid in (("parent", e.parent), ("child", e.child)):
+                for k, v in feature_values(types[nid].features, nodes[nid].features, shared.get(nodes[nid].type),
+                                           None, "").items():
+                    scope[f"{end}.{k}"] = v
+            if any(isinstance(v, str) and "${" in v for v in scope.values()):
+                continue
+            try:
+                if not X.evaluate(X.parse(et.where), scope, et.where):
+                    add(w, f"edge type {e.type}'s `where` ({et.where}) is false here")
+            except X.ExprError:
+                continue
+        for hid, he in (g.hyperedges or {}).items():
+            w = pointer("hyperedges", hid)
+            if he.type not in reg.hyperedge_types:
+                add(w + "/type", f"no hyperedge type {he.type!r}")
+                continue
+            ht, ctx = reg.hyperedge_types[he.type]
+            if set(he.members) != set(ht.members):
+                add(w + "/members", f"roles {sorted(he.members)}; type {he.type} has {sorted(ht.members)}")
+            for role, mid in he.members.items():
+                m = ht.members.get(role)
+                if m is None:
+                    continue
+                kind, pool = ("node", nodes) if m.node is not None else ("edge", g.edges or {})
+                if mid not in pool:
+                    add(w + f"/members/{role}", f"no {kind} {mid!r}")
+                    continue
+                t = pool[mid].type
+                if t not in reg.quiet_match(ctx, m.node if kind == "node" else m.edge, kind):
+                    add(w + f"/members/{role}", f"role {role} doesn't take {kind} type {t}")
+        if g.torso is not None:
+            if g.torso not in nodes:
+                add("/torso", f"no node {g.torso!r}")
+            elif g.torso in types and not types[g.torso].torso:
+                add("/torso", f"node {g.torso!r} ({nodes[g.torso].type}) is not of a torso type")
     return probs
 
 
