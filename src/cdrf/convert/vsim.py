@@ -15,7 +15,7 @@ import json
 import math
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional, Union
+from typing import Any, Callable, Optional, Union
 
 from .. import inertia as M
 from ..files import ValidationError, Problem
@@ -49,6 +49,7 @@ class VSimBody:
     - `drivers`: joint name → `(node id, drive name)` of the drive turning it, for every actuated joint.
     - `gears`: joint name → its motor's gear.
     - `frames`: link → its frame in the base node's frame, every joint at 0.
+    - `pose`: node id → its frame in the base node's frame, every joint at 0 (the layout's, SPEC §11.2).
     - `sidecar`: SPEC §11.4.
     """
     xml: str
@@ -62,6 +63,7 @@ class VSimBody:
     drivers: dict[str, tuple[str, str]]
     gears: dict[str, float]
     frames: dict[str, Tf]
+    pose: dict[str, Tf]
     sidecar: dict = field(default_factory=dict)
 
 
@@ -69,7 +71,9 @@ def _q(R) -> str:
     return _v(Tf(R).quat)
 
 
-def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base") -> VSimBody:
+def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base",
+            names: Optional[Callable[[str, str], str]] = None,
+            order: Optional[Callable[[str, str], Any]] = None) -> VSimBody:
     """Convert a resolved graph (or a document, resolved first) to VSim.
 
     - `r`: the graph.
@@ -77,6 +81,11 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
     - `frames`: `"base"`, every link parallel to the base and joint axes turned into base axes; or `"joint"`, a
       link that hangs on an edge takes its parent port's frame, so a joint's axis is written as the space states
       it. The bodies are the same; link orientations (what VSim reports per link) differ.
+    - `names`: `names(kind, name)` → the name to write, `kind` one of `"link"`, `"joint"`, `"sensor"` and `name`
+      the graph's (SPEC §11.1); `None` keeps the graph's. Every name in the result is the written one.
+    - `order`: `order(kind, name)` → a sort key, `kind` one of `"link"`, `"joint"`, `"motor"` (`name` its joint's),
+      `"sensor"` and `"node"` (a link's members: their shapes are written in this order, every collision before
+      any visual); `name` is the graph's. `None` keeps tree order.
 
     Raises `ValidationError` naming every refusal: a cycle, several components, an anchored node besides the base,
     a joint VSim has no type for, a jointed edge entered from its child.
@@ -92,8 +101,16 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
     pose, link_of, links, tree_link = t.pose, t.link_of, t.links, t.tree_link
     frames = t.frames
     link_order = list(links)
+    if names is None:
+        def names(kind, x):
+            return x
+    if order is None:
+        def order(kind, x):
+            return 0
+    L_, J_ = (lambda x: names("link", x)), (lambda x: names("joint", x))
+    led = {k: (J_(leader), h) for k, (leader, h) in led.items()}
 
-    link_xml, joint_xml, motor_xml, sensor_xml = [], [], [], []
+    link_xml, joint_xml, motor_xml, sensor_xml = {}, {}, {}, {}
     shapes: dict[str, list] = {}
     sensors: dict[str, tuple] = {}
     joints: dict[str, tuple] = {}
@@ -103,10 +120,10 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
     def motor(j: RJoint) -> None:
         if j.driver is not None:
             d = r.nodes[j.driver[0]].drives[j.driver[1]]
-            x = _motor(j, d, out)
+            x = _motor(j, J_(j.name), d, out)
             if x:
-                motor_xml.append(x)
-                drivers[j.name], gears[j.name] = j.driver, d.gear
+                motor_xml[j.name] = x
+                drivers[J_(j.name)], gears[J_(j.name)] = j.driver, d.gear
 
     # the anchor: a world-pinned link and a stage after every joint but the last
     anchor = base.anchor
@@ -114,7 +131,7 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
     if anchor is not None and anchor.joints:
         mass, inertia = _stage(base.features, f"nodes/{base.id}", out)
         pinned = f"{base.id}.anchor"
-        link_xml.append(_massless(pinned, mass, inertia))
+        link_xml[pinned] = _massless(L_(pinned), mass, inertia)
         frames[pinned] = anchor.frame.inverse()  # the world pin, seen from the base
         links[pinned] = []
         at = pinned
@@ -122,10 +139,10 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
             last = k == len(anchor.joints) - 1
             child = base.id if last else f"{j.name}.stage"
             if not last:
-                link_xml.append(_massless(child, mass, inertia))
+                link_xml[child] = _massless(L_(child), mass, inertia)
                 frames[child], links[child] = anchor.frame.inverse(), []
             origin = anchor.frame if last else Tf()
-            joint_xml.append(_joint(j, at, child, origin.p, origin.R, j.axis, base, led, out))
+            joint_xml[j.name] = _joint(j, J_(j.name), L_(at), L_(child), origin.p, origin.R, j.axis, base, led, out)
             joints[j.name] = (at, child)
             motor(j)
             at = child
@@ -133,10 +150,10 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
     # links in tree order
     for ln in link_order:
         L = frames[ln]
-        members = [(m, L.inverse() * pose[m]) for m in links[ln]]
+        members = sorted(((m, L.inverse() * pose[m]) for m in links[ln]), key=lambda mt: order("node", mt[0]))
         shapes[ln] = []
         parts, densities, explicit, missing = [], set(), False, False
-        geom, margins = [], set()
+        geom, vis, margins = [], [], set()
         for m, T in members:
             b = r.nodes[m].body
             if b is None:
@@ -170,7 +187,7 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
                 for i, s in enumerate(b.visual):
                     x = _shape("visual", s, T * s.frame, out, f"nodes/{m}/body/visual/{i}")
                     if x is not None:
-                        geom.append(x)
+                        vis.append(x)
                     if s.color is not None or s.texture is not None:
                         out.note(f"nodes/{m}/body/visual/{i}", "colour and texture are set through VSim's API",
                                  "dropped")
@@ -186,13 +203,14 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
             mass, inertia = (_stage(r.edges[tree_link[ln][0]].features, f"edges/{tree_link[ln][0]}", out)
                              if ln in tree_link else _stage(r.nodes[ln].features, f"nodes/{ln}", out))
             inertial = _explicit_inertial(mass, inertia)
+        geom += vis
         body = "\n" + "\n".join(geom) if geom else ""
         if margins:
             # VSim's contact offset is per link
             if len(margins) > 1:
                 out.note(f"links/{ln}", f"shape margins {sorted(margins)}; the link takes the largest", "emulated")
             body += f'\n        <miscellaneous contactOffset="{_f(max(margins))}"/>'
-        link_xml.append(f'    <link name="{ln}">{inertial}{body}\n    </link>')
+        link_xml[ln] = f'    <link name="{L_(ln)}">{inertial}{body}\n    </link>'
 
         for m, T in members:
             for sid, site in r.nodes[m].sites.items():
@@ -206,8 +224,9 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
                     out.note(f"nodes/{m}/sites/{sid}", "sensor noise", "dropped")
                 F = T * site.frame
                 off = F.p
-                sensors[name] = (ln, off, F.quat)
-                sensor_xml.append(f'        <sensor name="{name}" link="{ln}" offset="{_v(off)}" flags="contact "/>')
+                sensors[names("sensor", name)] = (L_(ln), off, F.quat)
+                sensor_xml[name] = (f'        <sensor name="{names("sensor", name)}" link="{L_(ln)}" '
+                                    f'offset="{_v(off)}" flags="contact "/>')
 
     # edge joints, stages between joints in series
     for ln, (eid, plink) in tree_link.items():
@@ -216,7 +235,7 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
         rel, rel_R = rel_tf.p, rel_tf.R
         if not e.joints:
             name = eid  # a rigid edge kept as its own link hangs on a fixed joint named after the edge
-            joint_xml.append(_fixed(name, plink, ln, rel, rel_R))
+            joint_xml[name] = _fixed(J_(name), L_(plink), L_(ln), rel, rel_R)
             joints[name] = (plink, ln)
             continue
         # axes: the port's (the link's own, laid out rotated), else turned into base axes
@@ -229,11 +248,12 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
             if not last:
                 if mass is None:
                     mass, inertia = _stage(e.features, f"edges/{eid}", out)
-                link_xml.append(_massless(child, mass, inertia))
+                link_xml[child] = _massless(L_(child), mass, inertia)
                 frames[child], links[child] = Tf([row[:] for row in frames[ln].R], frames[ln].p), []
             axis = None if j.axis is None else tuple(sum(R[i][c] * j.axis[c] for c in range(3)) for i in range(3))
-            joint_xml.append(_joint(j, at, child, rel if k == 0 else (0.0, 0.0, 0.0), rel_R if k == 0 else I3, axis,
-                                    r.nodes[j.driver[0]] if j.driver else None, led, out))
+            joint_xml[j.name] = _joint(j, J_(j.name), L_(at), L_(child), rel if k == 0 else (0.0, 0.0, 0.0),
+                                       rel_R if k == 0 else I3, axis, r.nodes[j.driver[0]] if j.driver else None,
+                                       led, out)
             joints[j.name] = (at, child)
             motor(j)
             at = child
@@ -255,16 +275,20 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
             out.note(f"settings/mujoco/{k}", f"mujoco.{k}; VSim has no such setting", "dropped")
     if out.refusals:
         raise ValidationError(out.refusals)
-    parts = [f'<robot name="{base.id}">', *link_xml, *joint_xml, "    <actuator>", *motor_xml,
-             "    </actuator>"]
+    def ordered(kind, xs: dict) -> list:
+        return [xs[k] for k in sorted(xs, key=lambda k: order(kind, k))]
+    parts = [f'<robot name="{base.id}">', *ordered("link", link_xml), *ordered("joint", joint_xml), "    <actuator>",
+             *ordered("motor", motor_xml), "    </actuator>"]
     if sensor_xml:
-        parts += ["    <forceSensor>", *sensor_xml, "    </forceSensor>"]
+        parts += ["    <forceSensor>", *ordered("sensor", sensor_xml), "    </forceSensor>"]
     parts.append("</robot>")
     user = {k: v.user for group in (r.nodes, r.edges, r.hyperedges) for k, v in group.items() if v.user}
     sidecar = {"cdrf": VERSION, "target": TARGET, "space": {"name": r.space[0], "hash": r.space[1]},
                "applied": {}, "user_features": user, "report": out.report}
-    return VSimBody("\n".join(parts), base.id, fixed, {n: l for n, l in link_of.items()}, links, shapes, sensors,
-                    joints, drivers, gears, frames, sidecar)
+    return VSimBody("\n".join(parts), base.id, fixed, {n: L_(l) for n, l in link_of.items()},
+                    {L_(k): v for k, v in links.items()}, {L_(k): v for k, v in shapes.items()}, sensors,
+                    {J_(k): (L_(a), L_(b)) for k, (a, b) in joints.items()}, drivers, gears,
+                    {L_(k): v for k, v in frames.items()}, t.pose, sidecar)
 
 
 def save(body: VSimBody, path: Union[str, Path]) -> Path:
@@ -368,14 +392,15 @@ def _fixed(name: str, parent: str, child: str, p, R) -> str:
     return "\n".join([*_head(name, "fixed", parent, child, p, R), "    </joint>"])
 
 
-def _joint(j: RJoint, parent: str, child: str, p, R, axis, driver_node: Optional[RNode], led: dict,
+def _joint(j: RJoint, name: str, parent: str, child: str, p, R, axis, driver_node: Optional[RNode], led: dict,
            out: _Out) -> str:
-    """One revolute or prismatic `<joint>`; `axis` in the parent link's axes, `led` from `followers`."""
+    """One revolute or prismatic `<joint>` written as `name`; `axis` in the parent link's axes, `led` from
+    `followers` with leaders as written."""
     where = f"joints/{j.name}"
     if j.type not in ("revolute", "continuous", "prismatic"):
         out.refuse(where, f"a {j.type} joint; VSim's converter does not write it yet")
         return ""
-    lines = _head(j.name, "prismatic" if j.type == "prismatic" else "revolute", parent, child, p, R)
+    lines = _head(name, "prismatic" if j.type == "prismatic" else "revolute", parent, child, p, R)
     lines.append(f'        <axis xyz="{_v(axis)}"/>')
     d = driver_node.drives[j.driver[1]] if j.driver else None
     if j.limit is not None:
@@ -401,7 +426,7 @@ def _joint(j: RJoint, parent: str, child: str, p, R, axis, driver_node: Optional
     return "\n".join(lines)
 
 
-def _motor(j: RJoint, d, out: _Out) -> str:
+def _motor(j: RJoint, name: str, d, out: _Out) -> str:
     where = f"joints/{j.name}"
     if d.control != "torque":
         out.note(where, f"a {d.control} drive; VSim's converter writes torque motors only", "dropped")
@@ -409,4 +434,4 @@ def _motor(j: RJoint, d, out: _Out) -> str:
     if d.time_constant:
         out.note(where, "drive time_constant", "dropped")
     lo, hi = d.action_range if d.action_range is not None else (-UNLIMITED, UNLIMITED)
-    return f'        <motor name="{j.name}" joint="{j.name}" gear="{_f(d.gear)}" lowLimit="{_f(lo)}" highLimit="{_f(hi)}"/>'
+    return f'        <motor name="{name}" joint="{name}" gear="{_f(d.gear)}" lowLimit="{_f(lo)}" highLimit="{_f(hi)}"/>'

@@ -30,6 +30,10 @@ vsim.save(vsim.convert(doc), "walker.vsim")
   contact (VSim takes them through its API, not its file), colours, textures, ellipsoids, collision groups,
   exclusions between non-adjacent links and deformables, plus what
   [[Pipeline/Converters/index|every converter]] reports.
+- **Names and order.** Elements take their [[Output names]] and are written in graph order, unless the caller
+  passes `names(kind, name)` (kind `link`, `joint` or `sensor`) to rename them and `order(kind, name)` (also `motor`,
+  and `node` for a link's members) to sort them. Within a link, every collision comes before any visual. The body's
+  maps report the written names.
 - **Meshes** are referenced by absolute path, not copied, and collide as their convex hull.
 - **Cylinders** become capsules of the same radius and length, caps included in mass and contacts; reported as an
   emulation.

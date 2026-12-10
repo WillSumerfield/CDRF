@@ -118,6 +118,14 @@ def _world(b):
 
 
 @pytest.mark.parametrize("example", ["walker", "gripper"])
+def test_the_body_reports_every_nodes_layout_pose(example):
+    r = cdrf.resolve(cdrf.read(ROOT / "examples" / f"{example}.cdrf"))
+    pose = r.layout().pose
+    body = vsim.convert(r)
+    assert body.pose.keys() == pose.keys() and all(body.pose[n].close(F) for n, F in pose.items())
+
+
+@pytest.mark.parametrize("example", ["walker", "gripper"])
 def test_joint_frames_build_the_same_body_with_links_at_their_ports(example):
     r = cdrf.resolve(cdrf.read(ROOT / "examples" / f"{example}.cdrf"))
     base, joint = vsim.convert(r), vsim.convert(r, frames="joint")
@@ -133,3 +141,46 @@ def test_joint_frames_build_the_same_body_with_links_at_their_ports(example):
     assert rotated  # some link really is turned
     with pytest.raises(ValueError, match="frames"):
         vsim.convert(r, frames="world")
+
+
+def test_names_and_order_rename_and_reorder_every_element_and_the_reported_maps():
+    r = cdrf.resolve(cdrf.read(ROOT / "examples" / "walker.cdrf"))
+    plain = vsim.convert(r)
+
+    def names(kind, x):
+        return f"{kind[0]}:{x}"
+
+    def order(kind, x):
+        return [-ord(c) for c in x]  # reverse name order
+    b = vsim.convert(r, names=names, order=order)
+    root = ET.fromstring(b.xml)
+    assert [e.get("name") for e in root.findall("link")] == [
+        names("link", x) for x in sorted(plain.links, key=lambda x: order('link', x))]
+    assert [e.get("name") for e in root.findall("joint")] == [
+        names("joint", x) for x in sorted(plain.joints, key=lambda x: order('joint', x))]
+    assert [e.get("joint") for e in root.findall("actuator/motor")] == [
+        names("joint", x) for x in sorted(plain.drivers, key=lambda x: order('motor', x))]
+    assert [e.get("name") for e in root.findall("forceSensor/sensor")] == [
+        names("sensor", x) for x in sorted(plain.sensors, key=lambda x: order('sensor', x))]
+    assert {j.find("child").get("link") for j in root.findall("joint")} <= set(b.links)
+    assert b.links == {names("link", k): v for k, v in plain.links.items()}
+    assert b.link_of == {k: names("link", v) for k, v in plain.link_of.items()}
+    assert b.joints == {names("joint", k): (names("link", a), names("link", c)) for k, (a, c) in plain.joints.items()}
+    assert b.sensors.keys() == {names("sensor", k) for k in plain.sensors}
+    assert b.gears == {names("joint", k): v for k, v in plain.gears.items()}
+
+
+def test_a_link_writes_its_members_shapes_in_order_collisions_before_visuals():
+    space = _space()
+    box, ball = {"box": {"size": [0.01, 0.01, 0.01]}, "density": 500}, {"sphere": {"radius": 0.004}}
+    space["node_types"]["Arm"]["body"]["visual"] = [ball]
+    space["node_types"]["Tip"] = {"ports": {"in": {}}, "body": {"collision": [box], "visual": [ball]}}
+    r = cdrf.resolve(make(space, _graph("Tip")))
+    for key, owners in (((lambda kind, x: x), ["a", "e"]), ((lambda kind, x: {"e": 0}.get(x, 1)), ["e", "a"])):
+        b = vsim.convert(r, order=key)
+        assert b.links["a"] == ["a", "e"]
+        link = ET.fromstring(b.xml).find("link[@name='a']")
+        assert [e.tag for e in link][1:] == ["collision", "collision", "visual", "visual"]
+        assert [n for n, _ in b.shapes["a"]] == owners
+        sizes = [e.find("geometry/box") is not None for e in link.findall("collision")]
+        assert sizes == [n == "e" for n in owners]
