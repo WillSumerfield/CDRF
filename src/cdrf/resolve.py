@@ -362,7 +362,9 @@ def _plan(x):
     if type(x) in _ATOMS:
         return None
     if isinstance(x, np.ndarray):
-        return lambda i: _row(x, i)
+        if x.dtype == object:
+            return lambda i: _row(x, i)
+        return _list_rows(x)
     if isinstance(x, (list, tuple)):
         plans = [_plan(v) for v in x]
         if not any(plans):
@@ -395,6 +397,21 @@ def _plan(x):
             return body
         return lambda i: kind(**fixed, **{k: p(i) for k, p in live})
     return None
+
+
+def _list_rows(x: np.ndarray):
+    """`_row` for a numeric array, read from one `tolist` made on first use (the same Python values, far cheaper
+    than indexing numpy row by row)."""
+    rows = None
+
+    def row(i: int):
+        nonlocal rows
+        if rows is None:
+            rows = x.tolist()
+            if x.ndim == 2:
+                rows = [tuple(r) for r in rows]
+        return rows[i]
+    return row
 
 
 def _rows(rec):
