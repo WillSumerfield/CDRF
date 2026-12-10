@@ -179,8 +179,8 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `name` **req** | string without spaces | — | who builds bodies from this space (below) |
-| `config` | any JSON object | — | for a `codesigner/` space, how its library was set up |
+| `name` **req** | string without spaces | — | label for this space (below) |
+| `config` | any JSON object | — | setup metadata; does not replace the stored space |
 | `imports` | alias → import (§4.1) | `{}` | other spaces used here |
 | `parameters` | name → feature (§5) | `{}` | space-wide features |
 | `materials` | name → material (§7.1) | `{}` | what shapes are made of |
@@ -192,10 +192,9 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 | `constraints` | list (§9.2) | `[]` | rules every graph keeps |
 | `assets` | path → hash (§4.2) | `{}` | every file the space uses |
 
-1. A `name` beginning `codesigner/` means the codesigner library of that registry name builds the bodies, and
-   `config` records how it was set up (its descriptor and mount); a reader that has that library **must** refuse a space that differs from what the
-   library writes today, naming the differences.
-2. Any other name is a free label, and the space is identified by its name together with its hash (§12).
+1. A `name` beginning `codesigner/` identifies a Codesigner space. The stored space defines the library;
+   its name does not require an installed library or matching registry entry. `config` records setup metadata.
+2. Every space is identified by its name together with its hash (§12), including `codesigner/` spaces.
 
 ### 4.1 Imports
 
@@ -950,7 +949,7 @@ CDRF and still converts.
 
 | Rule | |
 |---|---|
-| Root | node types with `root: true` and ports `s0 … sN`, their **slots**, all in group `roots`. The one in use is `codesigner:root`, else the first declared. Its free features may only be `anchor`; a tool may replace its anchor with its own mount |
+| Root | node types with `root: true` and ports `s0 … sN`, their **slots**, all in group `roots`. The one in use is `codesigner:root`, else the first declared. Its free `real` features are root parameters; a tool may replace its `anchor` with its own mount |
 | Modules | the node types listed in `codesigner:modules`, in that order. Each is entered at one port and has no `anchor` feature |
 | Oriented | a module with a free `integer` feature `entry` is **oriented**: each value in `entry`'s range is one orientation. It holds at most one child; the edge type joining it picks both ports |
 | Out ports | a plain module's ports other than `in` that some edge type joins a module child at, in declared order |
@@ -958,7 +957,7 @@ CDRF and still converts.
 | Edges | enter the child at one port. A `where` may read only `parent.entry` and `child.entry`; no free edge features. A joint's driver is the child or the parent, never `none` |
 | Trees | a module holds at most one child on each out port, and may fill several. Where several edge types join the same two types at the same ports and entries, the first declared is used |
 | Slots | every slot takes the same modules |
-| Values | a `real` feature of a module is a search value: free with `min` and `max`, per node, or per type when `shared`. A fixed `real` is a constant. Free space parameters are only `codesigner:` ones |
+| Values | a `real` feature of a module or root is a search value: free with `min` and `max`, per node, or per type when `shared`. A fixed `real` is a constant. Free space parameters are only `codesigner:` ones |
 
 A joint's limits are the span over every edge type that has the module drive it. A module's **length** is the
 distance from its entry port to the farthest port a module-to-module edge joins at, or to its site `end`.
@@ -988,7 +987,7 @@ Space parameters codesigner reads; all optional unless marked.
 | `codesigner:root_density` or `root_mass` | real | | the general root's density, or its mass as a solid sphere |
 | `codesigner:tip` | tree | | the node type ending a chain with no cap (its contact sensor), on its first legal join |
 | `codesigner:tip_own_link` | bool | `false` | keep a chain's last part its own link, so the tip reads it alone |
-| `codesigner:default_limb` | string | required | the starting limb: a `<kind>` with a graph `limb.<kind>` |
+| `codesigner:default_limb` | string | required for default limbs | the starting limb: a `<kind>` with a graph `limb.<kind>` |
 | `codesigner:max_depth` | integer | `4` | the longest path from a slot's root to a leaf, cap included |
 | `codesigner:max_modules` | integer | `codesigner:max_depth` | the most parts in one slot's tree |
 | `codesigner:parameter_only` | bool | `false` | searches keep the starting topology and change only values |

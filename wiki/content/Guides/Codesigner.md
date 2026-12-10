@@ -3,9 +3,10 @@ title: Codesigner
 tags: [leaf]
 ---
 ## Summary
-Codesigner is the design-search package CDRF was built for. Every codesigner morphology library is one CDRF file,
+Codesigner is the design-search package CDRF was built for. A codesigner morphology library holds one CDRF document,
 kept to the [[Chain profile]]: the library holds that document, a run edits its space at setup, and every body is
-built through CDRF. A space someone else wrote is searched the same way, with no Python.
+built through CDRF. A space someone else wrote is searched the same way, with no Python geometry class.
+The gym library constructs its document in memory from the environment's design bounds.
 
 ```python
 from codesigner.components.morphology_libraries import make_library
@@ -25,7 +26,7 @@ cdrf.save(lib.export(["robot"]), "ant.cdrf")    # the space and that graph
   planar task turns every drive axis onto its plane's normal. Then the space is sealed: graphs still change, the
   space does not.
 - **Runtime.** Each body is a graph in the held document. Bodies are built as one batch: graphs →
-  [[Resolve]] → [[VSim converter]] → codesigner's body record.
+  [[Resolve]] → [[VSim converter]] → codesigner's Body.
 - **Checkpoints** store the sealed space, so a run is rebuilt without library code. Loading against another library
   checks the space hash: a different grammar is refused, and different values only warn.
 - **`.cdrf` bodies.** A run's Body field may name a `.cdrf` file. The file is its own library: its space, with the

@@ -20,8 +20,8 @@ What this is → [[Concepts/Space/index|Space]]
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `name` **req** | string without spaces | — | who builds bodies from this space (below) |
-| `config` | any JSON object | — | for a `codesigner/` space, how its library was set up |
+| `name` **req** | string without spaces | — | label for this space (below) |
+| `config` | any JSON object | — | setup metadata; does not replace the stored space |
 | `imports` | alias → import (§4.1) | `{}` | other spaces used here |
 | `parameters` | name → feature (§5) | `{}` | space-wide features |
 | `materials` | name → material (§7.1) | `{}` | what shapes are made of |
@@ -33,10 +33,9 @@ What this is → [[Concepts/Space/index|Space]]
 | `constraints` | list (§9.2) | `[]` | rules every graph keeps |
 | `assets` | path → hash (§4.2) | `{}` | every file the space uses |
 
-1. A `name` beginning `codesigner/` means the codesigner library of that registry name builds the bodies, and
-   `config` records how it was set up (its descriptor and mount); a reader that has that library **must** refuse a space that differs from what the
-   library writes today, naming the differences.
-2. Any other name is a free label, and the space is identified by its name together with its hash (§12).
+1. A `name` beginning `codesigner/` identifies a Codesigner space. The stored space defines the library;
+   its name does not require an installed library or matching registry entry. `config` records setup metadata.
+2. Every space is identified by its name together with its hash (§12), including `codesigner/` spaces.
 
 ### 4.1 Imports
 <!-- wiki -->
