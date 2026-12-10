@@ -75,7 +75,7 @@ def read(source: Union[str, Path, dict], schema: bool = True) -> CDRF:
     if problems:
         raise ValidationError(problems)
     doc = decode(CDRF, data)
-    return doc if base is None else CDRF(doc.cdrf, doc.meta, doc.space, doc.graph, base)
+    return doc if base is None else CDRF(doc.cdrf, doc.meta, doc.space, doc.graphs, base)
 
 
 def _dump(v, indent: int) -> str:

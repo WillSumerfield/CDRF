@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:cdrf:1.0:schema",
-  "title": "CDRF 1.0 (Co-Design Robot Format)",
+  "$id": "urn:cdrf:2.0:schema",
+  "title": "CDRF 2.0 (Co-Design Robot Format)",
   "description": "Structure of a .cdrf file. Semantic rules (type matches, expressions, hashes, constraints) are in SPEC.md.",
   "type": "object",
   "required": [
@@ -15,14 +15,14 @@
     },
     {
       "required": [
-        "graph"
+        "graphs"
       ]
     }
   ],
   "additionalProperties": false,
   "properties": {
     "cdrf": {
-      "const": "1.0"
+      "const": "2.0"
     },
     "meta": {
       "$ref": "#/$defs/meta"
@@ -30,8 +30,14 @@
     "space": {
       "$ref": "#/$defs/space"
     },
-    "graph": {
-      "$ref": "#/$defs/graph"
+    "graphs": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/id"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/graph"
+      }
     }
   },
   "$defs": {

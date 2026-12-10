@@ -46,10 +46,10 @@ BAD = {
     "restitution above 1": (WALKER, lambda d: d["space"]["materials"]["plastic"].update(restitution=1.5)),
     "coupling with coef": (GRIPPER, lambda d: d["space"]["hyperedge_types"]["curl"]["joints"][0].__setitem__("coef", 1)),
     "rigid and deformable": (GRIPPER, lambda d: d["space"]["node_types"]["Pad"]["body"].__setitem__("collision", [])),
-    "wrong version": (WALKER, lambda d: d.__setitem__("cdrf", "2.0")),
+    "wrong version": (WALKER, lambda d: d.__setitem__("cdrf", "1.0")),
     "asset outside dir": (WALKER, lambda d: d["space"].__setitem__("assets", {"../x.stl": "sha256:" + "0" * 64})),
-    "edge without child": (WALKER, lambda d: d["graph"]["edges"]["e0"].pop("child")),
-    "graph without space ref": (WALKER, lambda d: d["graph"].pop("space")),
+    "edge without child": (WALKER, lambda d: d["graphs"]["walker"]["edges"]["e0"].pop("child")),
+    "graph without space ref": (WALKER, lambda d: d["graphs"]["walker"].pop("space")),
 }
 
 

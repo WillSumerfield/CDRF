@@ -77,6 +77,6 @@ def test_merge_controls_require_booleans(location, value):
     if location == "default":
         data["space"]["settings"] = {"merge_rigid_default": value}
     else:
-        data["graph"]["nodes"]["e"]["merge_rigid"] = value
+        data["graphs"]["g"]["nodes"]["e"]["merge_rigid"] = value
     with pytest.raises(cdrf.ValidationError, match="merge_rigid"):
         cdrf.read(data)

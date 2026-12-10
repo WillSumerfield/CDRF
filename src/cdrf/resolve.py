@@ -1480,7 +1480,7 @@ class Resolver:
 
 # --- graphs --------------------------------------------------------------------------------------------------
 
-def _check_couplings(hyper: dict[str, RHyperedge], rep: Report, label: str = "") -> None:
+def _check_couplings(hyper: dict[str, RHyperedge], rep: Report, label: str = "", gw: str = "") -> None:
     """Report couplings that can't hold together (SPEC §10.1): a joint coupled to itself, one that follows two
     joints, and loops."""
     leaders: dict[tuple, list] = {}  # follower → [(coupling id, leader)], joints as (edge id, index)
@@ -1488,7 +1488,7 @@ def _check_couplings(hyper: dict[str, RHyperedge], rep: Report, label: str = "")
         if h.kind != "coupling" or len(h.joints) != 2 or any(e is None for e, _, _ in h.joints):
             continue
         a, b = ((e, k) for e, k, _ in h.joints)
-        where, name = pointer("graph", "hyperedges", hid), f"{b[0]}/{b[1]}"
+        where, name = gw + pointer("hyperedges", hid), f"{b[0]}/{b[1]}"
         if a == b:
             rep.add(where, f"{label}coupling {hid!r} couples joint {name} to itself")
             continue
@@ -1514,7 +1514,7 @@ def _check_couplings(hyper: dict[str, RHyperedge], rep: Report, label: str = "")
             if a in loop:
                 loops.setdefault(loop, []).append(hid)
     for ids in loops.values():
-        rep.add(pointer("graph", "hyperedges", ids[0]), f"{label}couplings {', '.join(map(repr, ids))} form a loop")
+        rep.add(gw + pointer("hyperedges", ids[0]), f"{label}couplings {', '.join(map(repr, ids))} form a loop")
 
 
 def _port_matches(pattern: Optional[str], port: str, default: str) -> bool:
@@ -1523,26 +1523,40 @@ def _port_matches(pattern: Optional[str], port: str, default: str) -> bool:
     return bool(re.fullmatch(p[3:], port)) if p.startswith("re:") else p == port
 
 
-def _graph_space(doc: CDRF, search) -> tuple[Optional[CDRF], list[Problem]]:
-    g = doc.graph
+def _graph_space(doc: CDRF, g: Graph, gw: str, search) -> tuple[Optional[CDRF], list[Problem]]:
+    """The document holding graph `g`'s space (`doc` itself, or one `search` finds), and the problems finding it.
+    `gw`: the graph's pointer."""
+    from .hashing import space_hash
     if doc.space is not None:
-        from .hashing import space_hash
         probs = []
         if g.space.name != doc.space.name:
-            probs.append(Problem("/graph/space/name", f"names {g.space.name!r}; the file's space is "
-                                                      f"{doc.space.name!r}"))
+            probs.append(Problem(gw + "/space/name", f"names {g.space.name!r}; the file's space is "
+                                                     f"{doc.space.name!r}"))
         h = space_hash(doc.space)
         if g.space.hash != h:
-            probs.append(Problem("/graph/space/hash", f"the file's space hashes to {h}"))
+            probs.append(Problem(gw + "/space/hash", f"the file's space hashes to {h}"))
         return doc, probs
     found = find_space(g.space, doc.base, search)
     if found is None or found.space is None:
-        return None, [Problem("/graph/space", f"space {g.space.name!r} {g.space.hash} not found")]
-    from .hashing import space_hash
+        return None, [Problem(gw + "/space", f"space {g.space.name!r} {g.space.hash} not found")]
     h = space_hash(found.space)
     if h != g.space.hash:
-        return None, [Problem("/graph/space/hash", f"the space found hashes to {h}")]
+        return None, [Problem(gw + "/space/hash", f"the space found hashes to {h}")]
     return found, []
+
+
+def graph_names(doc: CDRF, names: Optional[Iterable[str]] = None) -> list[str]:
+    """`names` as a list, checked against `doc.graphs`; every graph when `None`."""
+    graphs = doc.graphs or {}
+    if names is None:
+        if not graphs:
+            raise ValueError("the document has no graph to resolve")
+        return list(graphs)
+    names = list(names)
+    missing = [n for n in names if n not in graphs]
+    if missing:
+        raise KeyError(f"no graph {', '.join(map(repr, missing))}")
+    return names
 
 
 @dataclass
@@ -1603,31 +1617,27 @@ def _chunks(rows: dict, single: bool):
                 yield key, [r]
 
 
-def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -> tuple[Optional[ResolvedBatch],
-                                                                                        list]:
+def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iterable = (),
+                  check_space: bool = True) -> tuple[Optional[ResolvedBatch], list]:
     from .hashing import space_hash
     from .validate import space_problems
-    if not docs:
-        raise ValueError("no documents to resolve")
-    for doc in docs:
-        if doc.graph is None:
-            raise ValueError("the document has no graph to resolve")
-    G = len(docs)
-    glabels = [f"graph {i}: " if G > 1 else "" for i in range(G)]
-    sdoc, probs = _graph_space(docs[0], search)
-    if sdoc is None:
-        return None, probs
-    probs = [Problem(p.pointer, glabels[0] + p.message) for p in probs]
-    h0 = space_hash(sdoc.space)
-    for i, doc in enumerate(docs[1:], 1):
-        if doc.space is sdoc.space and doc.graph.space.hash == h0 and doc.graph.space.name == sdoc.space.name:
+    names = graph_names(doc, names)
+    G = len(names)
+    graphs: list[Graph] = [doc.graphs[n] for n in names]
+    gw = [pointer("graphs", n) for n in names]
+    glabels = [f"graph {n!r}: " if G > 1 else "" for n in names]
+    probs, sdoc, h0 = [], None, None
+    for i, graph in enumerate(graphs):
+        if sdoc is not None and graph.space.hash == h0 and graph.space.name == sdoc.space.name:
             continue
-        sd, ps = _graph_space(doc, search)
+        sd, ps = _graph_space(doc, graph, gw[i], search)
         probs += [Problem(p.pointer, glabels[i] + p.message) for p in ps]
-        if sd is not None and space_hash(sd.space) != h0:
-            probs.append(Problem("/graph/space", f"{glabels[i]}a batch resolves graphs of one space"))
-    if any(p.pointer == "/graph/space" for p in probs):
-        return None, probs
+        if sd is None:
+            return None, probs
+        if sdoc is None:
+            sdoc, h0 = sd, space_hash(sd.space)
+        elif space_hash(sd.space) != h0:
+            return None, probs + [Problem(gw[i] + "/space", f"{glabels[i]}a batch resolves graphs of one space")]
     reg = load(sdoc.space, sdoc.base, search)
     if check_space:
         sp = space_problems(reg)
@@ -1636,7 +1646,6 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
     rep = Report()
     for p in probs:
         rep.add(p.pointer, p.message)
-    graphs: list[Graph] = [d.graph for d in docs]
 
     # parameters
     plist = []
@@ -1645,7 +1654,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
         for q, (f, ctx) in reg.parameters.items():
             params[q] = f.value if f.fixed else (graph.parameters or {}).get(q, f.default)
         for q, v in (graph.parameters or {}).items():
-            w = pointer("graph", "parameters", q)
+            w = gw[g] + pointer("parameters", q)
             if q in reg.groups or q in reg.trees:
                 rep.add(w, f"{lab}{q!r} is a {'group' if q in reg.groups else 'tree'}, not a value")
             elif q not in reg.parameters:
@@ -1656,7 +1665,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
                 rep.add(w, f"{lab}{m}")
         plist.append(params)
         for q, vals in (graph.shared or {}).items():
-            w = pointer("graph", "shared", q)
+            w = gw[g] + pointer("shared", q)
             decl = (reg.node_types.get(q) or reg.edge_types.get(q) or reg.hyperedge_types.get(q) or (None,))[0]
             if decl is None:
                 rep.add(w, f"{lab}no type {q!r}")
@@ -1675,7 +1684,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
     for g, graph in enumerate(graphs):
         shared = graph.shared or {}
         for nid, n in (graph.nodes or {}).items():
-            w = pointer("graph", "nodes", nid)
+            w = gw[g] + pointer("nodes", nid)
             if n.type not in reg.node_types:
                 rep.add(w + "/type", f"{glabels[g]}no node type {n.type!r}")
                 continue
@@ -1696,7 +1705,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
 
     for g, graph in enumerate(graphs):
         if graph.torso is not None:
-            w = pointer("graph", "torso")
+            w = gw[g] + pointer("torso")
             if graph.torso not in (graph.nodes or {}):
                 rep.add(w, f"{glabels[g]}no node {graph.torso!r}")
             elif graph.torso in where[g] and not reg.node_types[where[g][graph.torso][0].type][0].torso:
@@ -1708,7 +1717,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
     for g, graph in enumerate(graphs):
         lab, nodes, used, shared = glabels[g], where[g], {}, graph.shared or {}
         for eid, e in (graph.edges or {}).items():
-            w = pointer("graph", "edges", eid)
+            w = gw[g] + pointer("edges", eid)
             ok = True
             if e.type not in reg.edge_types:
                 rep.add(w + "/type", f"{lab}no edge type {e.type!r}")
@@ -1745,7 +1754,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
             feats = feature_values(et.features, e.features, shared.get(e.type), rep, w + "/features", lab)
             if ok:
                 if e.initial is not None and len(e.initial) != len(et.joints or []):
-                    rep.add(f"/graph/edges/{eid}/initial", f"{lab}{len(e.initial)} entries; the edge type has "
+                    rep.add(gw[g] + pointer("edges", eid, "initial"), f"{lab}{len(e.initial)} entries; the edge type has "
                                                            f"{len(et.joints or [])} joints")
                 erows.setdefault((e.type, pg, cg, e.ports), []).append((g, eid, e, feats))
     edge_groups: list[_Edges] = []
@@ -1765,7 +1774,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
                                                                                                    ("where",))
             for i in np.flatnonzero(false):
                 g, eid = rs[i][0], rs[i][1]
-                rep.add(pointer("graph", "edges", eid), f"{glabels[g]}edge type {q}'s `where` ({et.where}) is false "
+                rep.add(gw[g] + pointer("edges", eid), f"{glabels[g]}edge type {q}'s `where` ({et.where}) is false "
                                                         f"here")
             if false.any():
                 keep = np.flatnonzero(~false)
@@ -1788,7 +1797,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
     for g, graph in enumerate(graphs):
         lab, shared = glabels[g], graph.shared or {}
         for hid, h in (graph.hyperedges or {}).items():
-            w = pointer("graph", "hyperedges", hid)
+            w = gw[g] + pointer("hyperedges", hid)
             if h.type not in reg.hyperedge_types:
                 rep.add(w + "/type", f"{lab}no hyperedge type {h.type!r}")
                 continue
@@ -1844,7 +1853,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
                    for g, graph in enumerate(graphs)]
     for g in range(G):
         if hyper_order[g]:
-            _check_couplings({hid: grp.row(r) for hid, (grp, r) in hyper_order[g].items()}, rep, glabels[g])
+            _check_couplings({hid: grp.row(r) for hid, (grp, r) in hyper_order[g].items()}, rep, glabels[g], gw[g])
 
     # constraints
     for ctx in reg.ctxs:
@@ -1860,7 +1869,7 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
                 false = _Ev({**R.scope(ctx, grp.gidx), **grp.cols}, rep, cw, labels, len(grp)).bare(c.expr,
                                                                                                    ("expr",))
                 for r in np.flatnonzero(false):
-                    rep.add(pointer("graph", "nodes", grp.ids[r]),
+                    rep.add(gw[grp.gidx[r]] + pointer("nodes", grp.ids[r]),
                             f"{glabels[grp.gidx[r]]}constraint {c.expr!r} is false")
 
     # collision
@@ -1890,37 +1899,45 @@ def _resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -
                          R.settings), []
 
 
-def _resolve(doc: CDRF, search: Iterable = (), check_space: bool = True) -> tuple[Optional[Resolved], list]:
-    b, problems = _resolve_many([doc], search, check_space)
+def _resolve(doc: CDRF, name: Optional[str] = None, search: Iterable = (),
+             check_space: bool = True) -> tuple[Optional[Resolved], list]:
+    if name is None:
+        names = graph_names(doc)
+        if len(names) != 1:
+            raise ValueError(f"the document has {len(names)} graphs; name the one to resolve")
+        name = names[0]
+    b, problems = _resolve_many(doc, [name], search, check_space)
     return (None if b is None else b[0]), problems
 
 
-def resolve(doc: CDRF, search: Iterable = (), check_space: bool = True) -> Resolved:
-    """Validate `doc`'s graph against its space and resolve it to numbers.
+def resolve(doc: CDRF, name: Optional[str] = None, search: Iterable = (), check_space: bool = True) -> Resolved:
+    """Validate one of `doc`'s graphs against its space and resolve it to numbers.
 
-    - `doc`: a document with a graph (and its space, or a `graph.space` that `search` or its `path` finds).
+    - `doc`: a document with graphs (and their space, or `graph.space` refs that `search` or `path` finds).
+    - `name`: the graph; `None` for the document's only graph.
     - `search`: directories to look in for spaces by name and hash (imports, and the graph's space).
     - `check_space`: also check the space on its own (SPEC §10.1, last paragraph). A caller resolving many graphs
       of one space it has already checked may skip it.
 
     Raises `ValidationError` listing every problem.
     """
-    r, problems = _resolve(doc, search, check_space)
+    r, problems = _resolve(doc, name, search, check_space)
     if problems:
         raise ValidationError(problems)
     return r
 
 
-def resolve_many(docs: list, search: Iterable = (), check_space: bool = True) -> ResolvedBatch:
-    """Validate and resolve many graphs of one space together: each formula is evaluated once per group of
-    elements across the batch, as numpy arrays.
+def resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iterable = (),
+                 check_space: bool = True) -> ResolvedBatch:
+    """Validate and resolve many of `doc`'s graphs, all of one space, together: each formula is evaluated once
+    per group of elements across the batch, as numpy arrays. `batch[i]` is graph `names[i]`.
 
-    - `docs`: documents with graphs, all of one space (sharing the space object makes the check free).
+    - `names`: the graphs, in batch order; `None` for all of them.
     - `search`, `check_space`: as `resolve`.
 
-    Raises `ValidationError` listing every problem, each headed `graph <i>:`.
+    Raises `ValidationError` listing every problem, each headed `graph '<name>':`.
     """
-    b, problems = _resolve_many(list(docs), search, check_space)
+    b, problems = _resolve_many(doc, names, search, check_space)
     if problems:
         raise ValidationError(problems)
     return b

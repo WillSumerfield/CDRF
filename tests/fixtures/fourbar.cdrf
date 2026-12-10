@@ -1,5 +1,5 @@
 {
-  "cdrf": "1.0",
+  "cdrf": "2.0",
   "meta": {
     "description": "A four-bar linkage; the coupler has two edges into it, closing a cycle."
   },
@@ -103,48 +103,50 @@
       }
     }
   },
-  "graph": {
-    "space": {
-      "name": "fixtures/fourbar",
-      "hash": "sha256:537be038f46a3493331336c2aa282e846c8c4904c8b987b2d4982fe96e0e139f"
-    },
-    "nodes": {
-      "g": {
-        "type": "Ground"
+  "graphs": {
+    "fourbar": {
+      "space": {
+        "name": "fixtures/fourbar",
+        "hash": "sha256:537be038f46a3493331336c2aa282e846c8c4904c8b987b2d4982fe96e0e139f"
       },
-      "crank": {
-        "type": "Link"
+      "nodes": {
+        "g": {
+          "type": "Ground"
+        },
+        "crank": {
+          "type": "Link"
+        },
+        "coupler": {
+          "type": "Link"
+        },
+        "rocker": {
+          "type": "Link"
+        }
       },
-      "coupler": {
-        "type": "Link"
-      },
-      "rocker": {
-        "type": "Link"
-      }
-    },
-    "edges": {
-      "e0": {
-        "type": "ground_a",
-        "parent": "g",
-        "child": "crank",
-        "parent_port": "a"
-      },
-      "e1": {
-        "type": "link_in",
-        "parent": "crank",
-        "child": "coupler"
-      },
-      "e2": {
-        "type": "ground_b",
-        "parent": "g",
-        "child": "rocker",
-        "parent_port": "b"
-      },
-      "e3": {
-        "type": "link_out",
-        "parent": "rocker",
-        "child": "coupler",
-        "child_port": "out"
+      "edges": {
+        "e0": {
+          "type": "ground_a",
+          "parent": "g",
+          "child": "crank",
+          "parent_port": "a"
+        },
+        "e1": {
+          "type": "link_in",
+          "parent": "crank",
+          "child": "coupler"
+        },
+        "e2": {
+          "type": "ground_b",
+          "parent": "g",
+          "child": "rocker",
+          "parent_port": "b"
+        },
+        "e3": {
+          "type": "link_out",
+          "parent": "rocker",
+          "child": "coupler",
+          "child_port": "out"
+        }
       }
     }
   }

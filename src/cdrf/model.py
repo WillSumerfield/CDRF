@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Union
 
-VERSION = "1.0"
+VERSION = "2.0"
 Num = Any  # a number or an expression string
 Pattern = Union[str, list]  # SPEC §3.4
 
@@ -516,7 +516,7 @@ class CDRF:
     cdrf: str = VERSION
     meta: Optional[Meta] = None
     space: Optional[Space] = None
-    graph: Optional[Graph] = None
+    graphs: Optional[dict[str, Graph]] = None
     base: Optional[Path] = field(default=None, compare=False, metadata={"json": False})
 
 

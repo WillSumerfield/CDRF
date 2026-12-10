@@ -32,8 +32,8 @@ def close(a, b, path="", tol=1e-9):
         assert a == b and type(a) is type(b), (path, a, b)
 
 
-def walkers(n: int, seed: int = 0, visuals: bool = True) -> list:
-    """`n` walkers with random scale, lengths, radius, anchor and foot pattern, sharing one space.
+def walkers(n: int, seed: int = 0, visuals: bool = True) -> cdrf.CDRF:
+    """One document of `n` walkers `w0`, `w1`, … with random scale, lengths, radius, anchor and foot pattern.
 
     - `visuals`: `False` drops every visual shape, so each body's visual shapes are its collision shapes.
     """
@@ -45,11 +45,10 @@ def walkers(n: int, seed: int = 0, visuals: bool = True) -> list:
                 if isinstance(b, dict):
                     b.pop("visual", None)
         from cdrf.hashing import space_hash
-        data["graph"]["space"]["hash"] = space_hash(cdrf.read({"cdrf": "1.0", "space": data["space"]}).space)
-    space = cdrf.read({"cdrf": "1.0", "space": data["space"]}).space
-    out = []
-    for _ in range(n):
-        g = copy.deepcopy(data["graph"])
+        data["graphs"]["walker"]["space"]["hash"] = space_hash(cdrf.read({"cdrf": "2.0", "space": data["space"]}).space)
+    out = {}
+    for i in range(n):
+        g = copy.deepcopy(data["graphs"]["walker"])
         g["parameters"]["scale"] = rng.choice([0.5, 1.0, 1.5])
         g["shared"]["Knee"]["radius"] = rng.uniform(0.004, 0.01)
         g["nodes"]["torso"]["features"]["anchor"] = rng.choice(["free", "planar"])
@@ -59,33 +58,31 @@ def walkers(n: int, seed: int = 0, visuals: bool = True) -> list:
         g["edges"]["e3"]["initial"] = [rng.uniform(-1, 1)] if rng.random() < 0.5 else None
         if g["edges"]["e3"]["initial"] is None:
             del g["edges"]["e3"]["initial"]
-        d = cdrf.read({"cdrf": "1.0", "space": data["space"], "graph": g})
-        out.append(cdrf.CDRF(d.cdrf, d.meta, space, d.graph, d.base))
-    return out
+        out[f"w{i}"] = g
+    return cdrf.read({"cdrf": "2.0", "space": data["space"], "graphs": out})
 
 
 def test_batch_matches_each_graph_alone():
-    docs = walkers(40)
-    batch = cdrf.resolve_many(docs)
+    doc = walkers(40)
+    batch = cdrf.resolve_many(doc)
     assert len(batch) == 40
-    for i, d in enumerate(docs):
-        close(cdrf.resolve(d), batch[i], f"[{i}]")
+    for i, name in enumerate(doc.graphs):
+        close(cdrf.resolve(doc, name), batch[i], f"[{i}]")
 
 
 def test_batch_with_hyperedges_matches_each_graph_alone():
     rng = random.Random(1)
     data = json.loads((ROOT / "examples" / "gripper.cdrf").read_text())
-    space = cdrf.read({"cdrf": "1.0", "space": data["space"]}).space
-    docs = []
-    for _ in range(20):
-        g = copy.deepcopy(data["graph"])
+    graphs = {}
+    for i in range(20):
+        g = copy.deepcopy(data["graphs"]["gripper"])
         for k, lo, hi in (("p0", 0.02, 0.06), ("p1", 0.02, 0.06), ("d0", 0.015, 0.04), ("d1", 0.015, 0.04)):
             g["nodes"][k]["features"] = {"length": rng.uniform(lo, hi)}
-        d = cdrf.read({"cdrf": "1.0", "space": data["space"], "graph": g})
-        docs.append(cdrf.CDRF(d.cdrf, d.meta, space, d.graph))
-    batch = cdrf.resolve_many(docs)
-    for i, d in enumerate(docs):
-        close(cdrf.resolve(d), batch[i], f"[{i}]")
+        graphs[f"g{i}"] = g
+    doc = cdrf.read({"cdrf": "2.0", "space": data["space"], "graphs": graphs})
+    batch = cdrf.resolve_many(doc)
+    for i, name in enumerate(graphs):
+        close(cdrf.resolve(doc, name), batch[i], f"[{i}]")
 
 
 def test_values_that_differ_are_per_row_arrays():
@@ -100,15 +97,15 @@ def test_values_that_differ_are_per_row_arrays():
 
 
 def test_problems_name_their_graph():
-    docs = walkers(3)
-    g = copy.deepcopy(cdrf.write(docs[1]))
-    bad = cdrf.read(g)
-    bad = cdrf.CDRF(bad.cdrf, bad.meta, docs[0].space, dataclasses.replace(
-        bad.graph, nodes={**bad.graph.nodes, "l0": cdrf.model.Node("Knee", {"length": 0.5})}))
+    doc = walkers(3)
+    w1 = doc.graphs["w1"]
+    bad = dataclasses.replace(w1, nodes={**w1.nodes, "l0": cdrf.model.Node("Knee", {"length": 0.5})})
+    doc = dataclasses.replace(doc, graphs={**doc.graphs, "w1": bad})
     with pytest.raises(cdrf.ValidationError) as e:
-        cdrf.resolve_many([docs[0], bad, docs[2]])
+        cdrf.resolve_many(doc)
     msgs = [p.message for p in e.value.problems]
-    assert msgs and all(m.startswith("graph 1: ") for m in msgs), msgs
+    assert msgs and all(m.startswith("graph 'w1': ") for m in msgs), msgs
+    assert all(p.pointer.startswith("/graphs/w1/") for p in e.value.problems)
 
 
 def test_a_failing_row_fails_alone():
@@ -121,12 +118,15 @@ def test_a_failing_row_fails_alone():
         "edge_types": {"r": {"parent": "Root", "parent_port": "s", "child": "Seg"}}}
     graph = lambda k: {"torso": "r", "nodes": {"r": {"type": "Root"}, "s": {"type": "Seg", "features": {"k": k}}},
                        "edges": {"e": {"type": "r", "parent": "r", "child": "s", "parent_port": "s"}}}
-    docs = [make(space, graph(k)) for k in (0.25, -0.5, 1.0)]
-    good = cdrf.resolve_many([docs[0], docs[2]])
+    base = make(space, graph(0.25))
+    ref = base.graphs["g"].space
+    doc = cdrf.read({"cdrf": "2.0", "space": space, "graphs": {
+        f"k{i}": {"space": {"name": ref.name, "hash": ref.hash}, **graph(k)} for i, k in enumerate((0.25, -0.5, 1.0))}})
+    good = cdrf.resolve_many(doc, ["k0", "k2"])
     assert good[0].nodes["s"].ports["out"].p[0] == pytest.approx(0.5)
     with pytest.raises(cdrf.ValidationError) as e:
-        cdrf.resolve_many(docs)
-    assert [p.message[:9] for p in e.value.problems] == ["graph 1: "]
+        cdrf.resolve_many(doc)
+    assert [p.message[:11] for p in e.value.problems] == ["graph 'k1':"]
     assert "must be >= 0" in e.value.problems[0].message
 
 

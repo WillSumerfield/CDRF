@@ -70,7 +70,7 @@ def imported():
 def test_the_graph_is_the_robot_and_the_space_holds_what_the_file_shows(imported):
     doc, report = imported
     cdrf.validate(doc)
-    assert set(doc.graph.nodes) == {"torso", "hip", "shin", "toe", "heel"}
+    assert set(doc.graphs["robot"].nodes) == {"torso", "hip", "shin", "toe", "heel"}
     assert [j.type for j in doc.space.edge_types["hip"].joints] == ["revolute", "revolute"]
     assert doc.space.settings.mujoco.integrator == "RK4"
     assert doc.space.node_types["shin"].sites["tip"].sensor.kind == "touch"

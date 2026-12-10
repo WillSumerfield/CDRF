@@ -15,7 +15,7 @@ def space_of(doc: dict) -> dict:
 
 
 def graph_of(doc: dict) -> dict:
-    g = copy.deepcopy(doc["graph"])
+    g = copy.deepcopy(next(iter(doc["graphs"].values())))
     g.pop("space")
     return g
 
@@ -102,7 +102,7 @@ def test_where_filter(walker):
     g = graph_of(walker)
     g["nodes"]["f0"]["type"] = "Foot/Ball"
     msg = messages(cdrf.validate(make(walker["space"], g)))
-    assert "`where`" in msg and "/graph/edges/e4" in msg and "/graph/edges/e2" not in msg
+    assert "`where`" in msg and "/graphs/g/edges/e4" in msg and "/graphs/g/edges/e2" not in msg
 
 
 def test_a_tree_names_only_node_types(walker):
@@ -200,7 +200,7 @@ def test_missing_drive(gripper):
 
 
 def test_graph_hash_must_match(walker):
-    walker["graph"]["space"]["hash"] = "sha256:" + "1" * 64
+    walker["graphs"]["walker"]["space"]["hash"] = "sha256:" + "1" * 64
     assert "hashes to" in messages(cdrf.validate(cdrf.read(walker)))
 
 
@@ -226,5 +226,5 @@ def test_import_and_graph_space_found_by_search(tmp_path):
     assert "not found" in messages(cdrf.validate(moved))
     assert cdrf.validate(moved, search=[FIXTURES / "palm"]) == []
     robot = cdrf.model.encode(cdrf.read(FIXTURES / "palm" / "robot.cdrf"))
-    del robot["graph"]["space"]["path"]
+    del robot["graphs"]["robot"]["space"]["path"]
     assert cdrf.validate(cdrf.read(robot), search=[FIXTURES]) == []

@@ -1,8 +1,8 @@
 """`cdrf`: check, hash, convert and summarise `.cdrf` files.
 
     cdrf check F                                    every problem, one per line; exit 1 if any
-    cdrf hash F                                     the space hash, and whether a graph names it
-    cdrf convert F --to vsim|mjcf|urdf [-o OUT]     the simulator file, its meshes and its sidecar
+    cdrf hash F                                     the space hash, and whether each graph names it
+    cdrf convert F --to vsim|mjcf|urdf [-o OUT] [--graph G]  the simulator file, its meshes and its sidecar
     cdrf inspect F                                  a plain-text summary
     cdrf import F [-o OUT] [--name NAME]            a MuJoCo (.xml) or URDF (.urdf) robot as a starting .cdrf
 """
@@ -58,23 +58,25 @@ def _hash(args) -> int:
     space = _space(doc)
     h = space_hash(space)
     print(h)
-    if doc.graph is None:
-        return 0
-    ref = doc.graph.space
-    if ref.hash == h:
-        print("graph: matches")
-        return 0
-    print(f"graph: names {ref.hash}, which does not match")
-    return 1
+    bad = 0
+    for name, g in (doc.graphs or {}).items():
+        if g.space.hash == h:
+            print(f"graph {name}: matches")
+        else:
+            print(f"graph {name}: names {g.space.hash}, which does not match")
+            bad = 1
+    return bad
 
 
 def _convert(args) -> int:
     doc = read(args.file)
-    if doc.graph is None:
+    if not doc.graphs:
         raise ValueError(f"{args.file} holds only a space; convert needs a graph")
+    if args.graph is None and len(doc.graphs) > 1:
+        raise ValueError(f"{args.file} holds {len(doc.graphs)} graphs; name one with --graph")
     target = import_module(f"cdrf.convert.{args.to}")
     out = args.output or args.file.with_suffix(EXTENSIONS[args.to])
-    body = target.convert(doc, strict=args.strict)
+    body = target.convert(resolve(doc, args.graph), strict=args.strict)
     out.parent.mkdir(parents=True, exist_ok=True)
     target.save(body, out)
     counts = Counter(e["action"] for e in body.sidecar["report"])
@@ -101,10 +103,18 @@ def _inspect(args) -> int:
             for f, d in (t.features or {}).items():
                 if not d.fixed:
                     print(f"    {f}: {_feature(d)}")
-    if doc.graph is None:
-        return 0
-    r = resolve(doc)
-    print(f"graph: {len(r.nodes)} nodes, {len(r.edges)} edges, {len(r.hyperedges)} hyperedges"
+    for name in doc.graphs or {}:
+        _inspect_graph(name, resolve(doc, name))
+    return 0
+
+
+def _inspect_graph(name: str, r) -> None:
+    """Print one resolved graph's summary.
+
+    - `name`: the graph's name in the file.
+    - `r`: the graph, resolved.
+    """
+    print(f"graph {name}: {len(r.nodes)} nodes, {len(r.edges)} edges, {len(r.hyperedges)} hyperedges"
           + (f", torso {r.torso}" if r.torso else ""))
     for n in r.nodes.values():
         print(f"  {n.id}: {n.type}" + (f", anchor {n.anchor.option}" if n.anchor else ""))
@@ -117,16 +127,16 @@ def _inspect(args) -> int:
     mass = sum(n.body.mass.mass for n in r.nodes.values() if n.body is not None and n.body.mass is not None)
     print(f"mass: {mass:.6g} kg")
     print(f"DoFs: {_dofs(joints)} in edges, {_dofs(mounts)} in anchors")
-    return 0
 
 
 def _space(doc: CDRF):
-    """`doc`'s space, or the one its graph's `path` finds."""
+    """`doc`'s space, or the one its first graph's `path` finds."""
     if doc.space is not None:
         return doc.space
-    found = find_space(doc.graph.space, doc.base, ())
+    ref = next(iter(doc.graphs.values())).space
+    found = find_space(ref, doc.base, ())
     if found is None or found.space is None:
-        raise ValueError(f"space {doc.graph.space.name!r} {doc.graph.space.hash} not found")
+        raise ValueError(f"space {ref.name!r} {ref.hash} not found")
     return found.space
 
 
@@ -153,7 +163,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="cdrf", description="Check, hash, convert and summarise CDRF files.")
     sub = parser.add_subparsers(dest="command", required=True)
     for name, run, text in (("check", _check, "list every problem; exit 1 if any"),
-                            ("hash", _hash, "print the space hash; exit 1 if the graph names another"),
+                            ("hash", _hash, "print the space hash; exit 1 if a graph names another"),
                             ("convert", _convert, "write a simulator file, its meshes and its sidecar"),
                             ("inspect", _inspect, "print a summary"),
                             ("import", _import, "read a MuJoCo or URDF robot into a starting .cdrf")):
@@ -164,6 +174,7 @@ def main(argv=None) -> int:
             p.add_argument("--to", required=True, choices=list(EXTENSIONS))
             p.add_argument("-o", "--output", type=Path, help="default: the input with the target's extension")
             p.add_argument("--strict", action="store_true", help="refuse to emulate or drop anything")
+            p.add_argument("--graph", help="the graph to convert; default the file's only graph")
         if name == "import":
             p.add_argument("-o", "--output", type=Path, help="default: the input with .cdrf")
             p.add_argument("--name", help="the space's name; default import/<model name>")

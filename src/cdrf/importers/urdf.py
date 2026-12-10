@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from ..files import ValidationError, read
-from ..model import CDRF
+from ..model import CDRF, VERSION
 
 
 def _name(s: str) -> str:
@@ -196,14 +196,15 @@ def read_urdf(source: Union[str, Path], name: Optional[str] = None) -> tuple[CDR
     if assets:
         space["assets"] = assets
     from ..hashing import space_hash
-    doc = {"cdrf": "1.0", "space": space}
+    doc = {"cdrf": VERSION, "space": space}
     h = space_hash(read(doc).space)
-    doc["graph"] = {"space": {"name": space["name"], "hash": h}, "nodes": nodes, "edges": edges}
+    g = {"space": {"name": space["name"], "hash": h}, "nodes": nodes, "edges": edges}
     if hyperedges:
-        doc["graph"]["hyperedges"] = hyperedges
+        g["hyperedges"] = hyperedges
+    doc["graphs"] = {"robot": g}
     from ..files import read as read_doc
     d = read_doc(doc)
-    return CDRF(d.cdrf, d.meta, d.space, d.graph, path.parent), rep.entries
+    return CDRF(d.cdrf, d.meta, d.space, d.graphs, path.parent), rep.entries
 
 
 def _inertial(el: Optional[ET.Element]) -> dict:

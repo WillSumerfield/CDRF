@@ -1,5 +1,5 @@
 {
-  "cdrf": "1.0",
+  "cdrf": "2.0",
   "meta": {
     "description": "Two legs on a sphere torso: the shape a codesigner chain library exports."
   },
@@ -157,56 +157,58 @@
       }
     ]
   },
-  "graph": {
-    "space": {
-      "name": "fixtures/chain",
-      "hash": "sha256:a293076b701ad996b5dc4d57e3a70ce5ffcb83330bcfb5f208d7158405608187"
-    },
-    "parameters": {
-      "density": 1200
-    },
-    "nodes": {
-      "t": {
-        "type": "Torso"
+  "graphs": {
+    "chain": {
+      "space": {
+        "name": "fixtures/chain",
+        "hash": "sha256:a293076b701ad996b5dc4d57e3a70ce5ffcb83330bcfb5f208d7158405608187"
       },
-      "k1": {
-        "type": "Knee"
+      "parameters": {
+        "density": 1200
       },
-      "k2": {
-        "type": "Knee",
-        "features": {
-          "len": 0.03
+      "nodes": {
+        "t": {
+          "type": "Torso"
+        },
+        "k1": {
+          "type": "Knee"
+        },
+        "k2": {
+          "type": "Knee",
+          "features": {
+            "len": 0.03
+          }
+        },
+        "f1": {
+          "type": "Foot"
+        },
+        "k3": {
+          "type": "Knee"
         }
       },
-      "f1": {
-        "type": "Foot"
-      },
-      "k3": {
-        "type": "Knee"
-      }
-    },
-    "edges": {
-      "e0": {
-        "type": "torso_knee",
-        "parent": "t",
-        "child": "k1",
-        "parent_port": "slot0"
-      },
-      "e1": {
-        "type": "knee_knee",
-        "parent": "k1",
-        "child": "k2"
-      },
-      "e2": {
-        "type": "knee_foot",
-        "parent": "k2",
-        "child": "f1"
-      },
-      "e3": {
-        "type": "torso_knee",
-        "parent": "t",
-        "child": "k3",
-        "parent_port": "slot1"
+      "edges": {
+        "e0": {
+          "type": "torso_knee",
+          "parent": "t",
+          "child": "k1",
+          "parent_port": "slot0"
+        },
+        "e1": {
+          "type": "knee_knee",
+          "parent": "k1",
+          "child": "k2"
+        },
+        "e2": {
+          "type": "knee_foot",
+          "parent": "k2",
+          "child": "f1"
+        },
+        "e3": {
+          "type": "torso_knee",
+          "parent": "t",
+          "child": "k3",
+          "parent_port": "slot1"
+        }
       }
     }
   }

@@ -12,13 +12,13 @@ FIXTURES = Path(__file__).parent / "fixtures"
 
 
 def make(space: dict, graph: dict = None, base: Path = None) -> cdrf.CDRF:
-    """A document from dicts; the graph's space reference is filled in with the space's real hash."""
-    data = {"cdrf": "1.0", "space": copy.deepcopy(space)}
+    """A document from dicts, its graph named `g`; the graph's space reference is filled in with the space's real hash."""
+    data = {"cdrf": cdrf.VERSION, "space": copy.deepcopy(space)}
     if graph is not None:
-        h = cdrf.space_hash(cdrf.read({"cdrf": "1.0", "space": space}).space)
-        data["graph"] = {"space": {"name": space["name"], "hash": h}, **copy.deepcopy(graph)}
+        h = cdrf.space_hash(cdrf.read({"cdrf": cdrf.VERSION, "space": space}).space)
+        data["graphs"] = {"g": {"space": {"name": space["name"], "hash": h}, **copy.deepcopy(graph)}}
     d = cdrf.read(data)
-    return d if base is None else cdrf.CDRF(d.cdrf, d.meta, d.space, d.graph, base)
+    return d if base is None else cdrf.CDRF(d.cdrf, d.meta, d.space, d.graphs, base)
 
 
 def arm_space(**extra):

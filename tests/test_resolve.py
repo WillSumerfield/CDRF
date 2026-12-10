@@ -98,9 +98,9 @@ def test_combined_shapes_use_the_parallel_axis_rule():
 
 def test_mesh_mass_follows_the_body_scale():
     data = cdrf.model.encode(cdrf.read(FIXTURES / "palm" / "robot.cdrf"))
-    data["graph"]["nodes"]["x"] = {"type": "Block"}
+    data["graphs"]["robot"]["nodes"]["x"] = {"type": "Block"}
     doc = cdrf.read(data)
-    doc = cdrf.CDRF(doc.cdrf, doc.meta, doc.space, doc.graph, FIXTURES / "palm")
+    doc = cdrf.CDRF(doc.cdrf, doc.meta, doc.space, doc.graphs, FIXTURES / "palm")
     block = cdrf.resolve(doc).nodes["x"].body
     # the 0.04 x 0.02 x 0.01 box at x = 0.02, stretched x2 along x
     # (the STL stores float32, hence the tolerances)
@@ -137,7 +137,7 @@ def test_collision_groups(gripper):
 def test_user_and_simulator_features(walker):
     walker["space"]["node_types"]["Knee"]["features"].update(
         part_no={"type": "string", "value": "K-12"}, **{"vsim:rest_offset": {"type": "real", "value": 0.001}})
-    walker["graph"]["space"]["hash"] = cdrf.space_hash(cdrf.read({"cdrf": "1.0", "space": walker["space"]}).space)
+    walker["graphs"]["walker"]["space"]["hash"] = cdrf.space_hash(cdrf.read({"cdrf": "2.0", "space": walker["space"]}).space)
     n = cdrf.resolve(cdrf.read(walker)).nodes["l0"]
     assert n.user == {"part_no": "K-12"} and n.features["vsim:rest_offset"] == 0.001
     assert "length" in n.features and "length" not in n.user
@@ -145,8 +145,8 @@ def test_user_and_simulator_features(walker):
 
 def reorder(walker, first: str, torso_anchor: str):
     w = copy.deepcopy(walker)
-    nodes = w["graph"]["nodes"]
-    w["graph"]["nodes"] = {first: nodes[first], **{k: v for k, v in nodes.items() if k != first}}
+    nodes = w["graphs"]["walker"]["nodes"]
+    w["graphs"]["walker"]["nodes"] = {first: nodes[first], **{k: v for k, v in nodes.items() if k != first}}
     nodes["torso"]["features"]["anchor"] = torso_anchor
     return cdrf.resolve(cdrf.read(w))
 
@@ -169,7 +169,7 @@ def test_cycles_and_components():
     lay = r.layout()
     assert lay.cycles == ["e3"] and not lay.is_tree
     data = cdrf.model.encode(cdrf.read(FIXTURES / "chain.cdrf"))
-    data["graph"]["nodes"]["lonely"] = {"type": "Foot"}
+    data["graphs"]["chain"]["nodes"]["lonely"] = {"type": "Foot"}
     lay = cdrf.resolve(cdrf.read(data)).layout()
     assert lay.bases == ["t", "lonely"] and lay.order[-1] == "lonely"
 
@@ -215,6 +215,6 @@ def test_a_bad_torso_is_refused(torso, match):
 
 def test_torso_false_keeps_the_hash():
     from cdrf_testutil import arm_space
-    plain = cdrf.read({"cdrf": "1.0", "space": arm_space()}).space
-    flagged = cdrf.read({"cdrf": "1.0", "space": arm_space(torso=False)}).space
+    plain = cdrf.read({"cdrf": "2.0", "space": arm_space()}).space
+    flagged = cdrf.read({"cdrf": "2.0", "space": arm_space(torso=False)}).space
     assert cdrf.space_hash(plain) == cdrf.space_hash(flagged)

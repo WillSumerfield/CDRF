@@ -7,7 +7,7 @@ from typing import Iterable
 
 from .files import Problem, ValidationError, pointer
 from .model import CDRF, Edge
-from .resolve import (Report, Resolver, _Ev, _port_matches, _resolve, domain_problem, feature_values, params_scope,
+from .resolve import (Report, Resolver, _Ev, _port_matches, _resolve_many, domain_problem, feature_values, params_scope,
                       sha256_file)
 from .space import Registry, load
 
@@ -160,7 +160,7 @@ def space_problems(reg: Registry) -> list[Problem]:
 
 
 def validate(doc: CDRF, search: Iterable = ()) -> list[Problem]:
-    """Every problem with `doc`: its space's (if it has one), then its graph's (if it has one and its space is
+    """Every problem with `doc`: its space's (if it has one), then its graphs' (if it has any and its space is
     valid). Empty when valid.
 
     - `search`: directories to look in for spaces by name and hash.
@@ -170,8 +170,8 @@ def validate(doc: CDRF, search: Iterable = ()) -> list[Problem]:
         probs = space_problems(load(doc.space, doc.base, search))
         if probs:
             return probs
-    if doc.graph is not None:
-        _, probs = _resolve(doc, search, check_space=doc.space is None)
+    if doc.graphs:
+        _, probs = _resolve_many(doc, None, search, check_space=doc.space is None)
     return probs
 
 

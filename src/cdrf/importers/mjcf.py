@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Optional, Union
 
 from ..files import ValidationError, read
-from ..model import CDRF
+from ..model import CDRF, VERSION
 
 _INTEGRATORS = {0: "Euler", 1: "RK4", 2: "implicit", 3: "implicitfast"}
 _SOLREF = (0.02, 1.0)  # MuJoCo's defaults
@@ -297,9 +297,9 @@ def read_mjcf(source: Union[str, Path, "mujoco.MjSpec"], name: Optional[str] = N
     if rep.refusals:
         raise ValidationError(rep.refusals)
     from ..hashing import space_hash
-    doc = {"cdrf": "1.0", "space": space}
+    doc = {"cdrf": VERSION, "space": space}
     h = space_hash(read(doc).space)
-    doc["graph"] = {"space": {"name": space["name"], "hash": h}, "nodes": nodes, "edges": edges}
+    doc["graphs"] = {"robot": {"space": {"name": space["name"], "hash": h}, "nodes": nodes, "edges": edges}}
     return read(doc), rep.entries
 
 

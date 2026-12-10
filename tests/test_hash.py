@@ -5,7 +5,7 @@ from cdrf_testutil import walker  # noqa: F401 (fixtures)
 
 
 def h(space: dict) -> str:
-    return cdrf.space_hash(cdrf.read({"cdrf": "1.0", "space": space}).space)
+    return cdrf.space_hash(cdrf.read({"cdrf": "2.0", "space": space}).space)
 
 
 def test_descriptions_and_key_order_do_not_count(walker):

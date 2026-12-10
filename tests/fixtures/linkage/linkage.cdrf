@@ -1,5 +1,5 @@
 {
-  "cdrf": "1.0",
+  "cdrf": "2.0",
   "meta": {
     "description": "Tendon, slider-crank and deformables (the deformables format-only in 1.0)."
   },
@@ -148,55 +148,57 @@
       "meshes/sheet.stl": "sha256:ce10e0a33de9cea6e246d0e0343fe590fececb7d406b2eae8f64218a5405ee10"
     }
   },
-  "graph": {
-    "space": {
-      "name": "fixtures/linkage",
-      "hash": "sha256:4f9c3114a24aa54c3e4b2cdf602406a609f616f8cc85062001dc63a0185d2332"
-    },
-    "nodes": {
-      "a0": {
-        "type": "Arm"
+  "graphs": {
+    "linkage": {
+      "space": {
+        "name": "fixtures/linkage",
+        "hash": "sha256:4f9c3114a24aa54c3e4b2cdf602406a609f616f8cc85062001dc63a0185d2332"
       },
-      "a1": {
-        "type": "Arm"
-      },
-      "a2": {
-        "type": "Arm"
-      },
-      "blob": {
-        "type": "Blob"
-      }
-    },
-    "edges": {
-      "e0": {
-        "type": "arm_arm",
-        "parent": "a0",
-        "child": "a1"
-      },
-      "e1": {
-        "type": "arm_arm",
-        "parent": "a1",
-        "child": "a2"
-      },
-      "e2": {
-        "type": "arm_soft",
-        "parent": "a2",
-        "child": "blob"
-      }
-    },
-    "hyperedges": {
-      "t": {
-        "type": "cable",
-        "members": {
-          "a": "e0",
-          "b": "e1"
+      "nodes": {
+        "a0": {
+          "type": "Arm"
+        },
+        "a1": {
+          "type": "Arm"
+        },
+        "a2": {
+          "type": "Arm"
+        },
+        "blob": {
+          "type": "Blob"
         }
       },
-      "s": {
-        "type": "piston",
-        "members": {
-          "crank": "a0",
-          "slider": "a2"
+      "edges": {
+        "e0": {
+          "type": "arm_arm",
+          "parent": "a0",
+          "child": "a1"
+        },
+        "e1": {
+          "type": "arm_arm",
+          "parent": "a1",
+          "child": "a2"
+        },
+        "e2": {
+          "type": "arm_soft",
+          "parent": "a2",
+          "child": "blob"
+        }
+      },
+      "hyperedges": {
+        "t": {
+          "type": "cable",
+          "members": {
+            "a": "e0",
+            "b": "e1"
+          }
+        },
+        "s": {
+          "type": "piston",
+          "members": {
+            "crank": "a0",
+            "slider": "a2"
+          }
         }
       }
     }

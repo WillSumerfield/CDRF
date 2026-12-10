@@ -29,7 +29,7 @@ r.nodes["l0"].body.mass, r.edges["e0"].joints[0].axis
 r.layout().base, r.layout().pose["f0"]       # SPEC §11.2 tree layout for converters
 ```
 
-**Status:** core (read, write, validate, hash, resolve, layout) implements CDRF 1.0, with converters to VSim
+**Status:** core (read, write, validate, hash, resolve, layout) implements CDRF 2.0, with converters to VSim
 (`cdrf.convert.vsim`), MJCF (`cdrf.convert.mjcf`) and URDF (`cdrf.convert.urdf`): `convert(doc)` then
 `save(body, path)`, which writes the file and its sidecar (SPEC §11); MJCF and URDF also copy
 meshes beside it.

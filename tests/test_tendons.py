@@ -367,7 +367,7 @@ def test_stiffness_set_in_the_graph_needs_a_rest_length(gripper):
     flexor["features"] = {"k": {"type": "real", "min": 0, "max": 300, "default": 200}}
     flexor["stiffness"] = "${k}"
     assert cdrf.validate(make(gripper["space"])) == []
-    g = gripper["graph"]
+    g = gripper["graphs"]["gripper"]
     del g["space"]
     assert "needs a rest_length" in messages(cdrf.validate(make(gripper["space"], g)))
     g["hyperedges"]["t0"]["features"] = {"k": 0}

@@ -28,7 +28,7 @@ def test_typed_model(walker):
     assert knee.features["length"].default == 0.05 and not knee.features["length"].fixed
     assert knee.drives["main"].dynamics.damping == 0.137
     assert d.space.node_types["Torso"].features["anchor"].values["free"] is None
-    assert d.graph.edges["e3"].initial == [-0.5] and d.graph.edges["e0"].ports == ("slot0", "in")
+    assert d.graphs["walker"].edges["e3"].initial == [-0.5] and d.graphs["walker"].edges["e0"].ports == ("slot0", "in")
 
 
 def test_schema_failure_names_its_pointer(walker):
