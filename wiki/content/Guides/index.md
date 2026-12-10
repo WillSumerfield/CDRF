@@ -10,7 +10,7 @@ between CDRF and codesigner.
 - [[Command line]]: `cdrf check`, `hash`, `convert`, `inspect`, `import`
 - [[Python API]]: read, validate, resolve, convert
 - [[Writing a space]]: a space of your own, step by step
-- [[Codesigner]]: exporting libraries, `.cdrf` bodies, the File library
+- [[Codesigner]]: libraries as `.cdrf` files, space edits, `.cdrf` bodies
 
 ## Relates To
 - [[index|CDRF Wiki]]: parent

@@ -3,50 +3,44 @@ title: Codesigner
 tags: [leaf]
 ---
 ## Summary
-Codesigner is the design-search package CDRF was built for. CDRF connects to it three ways: its module libraries
-**export** themselves as CDRF; a run can take a **`.cdrf` body**; and the **File library** searches any space that
-keeps the [[Chain profile]], so a space someone else wrote is searched with no Python.
+Codesigner is the design-search package CDRF was built for. Every codesigner morphology library is one CDRF file,
+kept to the [[Chain profile]]: the library holds that document, a run edits its space at setup, and every body is
+built through CDRF. A space someone else wrote is searched the same way, with no Python.
 
 ```python
-from codesigner.components.modular_libraries import build_library
+from codesigner.components.morphology_libraries import make_library
 import cdrf
 
-lib = build_library({"name": "simple"})
-cdrf.save(lib.export_cdrf(), "simple.cdrf")     # the space; pass a morphology to include a body
+lib = make_library("simple")                    # components/morphology_libraries/cdrf/simple.cdrf
+lib.graph(lib.default_morphology([0, 2]), "robot")
+cdrf.save(lib.export(["robot"]), "ant.cdrf")    # the space and that graph
 ```
 
 ## Details
-- **Export.** `library.export_cdrf(morphology=None, root_axes=None)` gives the library as configured, as a document:
-  its space, named `codesigner/<library>` with `config` recording its descriptor and mount, plus `morphology` as a graph when
-  given. `root_axes` is the mount, written as the torso's [[Anchors|anchor]]. Meshes are copied by `cdrf.save`.
-  The export is tested on a fixed set of Simple, Basic and hand bodies: converted to VSim, it gives the body the
-  library builds itself (see [[VSim converter]] for what is compared).
-- **`.cdrf` bodies.** A run's Body field may name a `.cdrf` file. Its space's name picks the library:
-  - `codesigner/<name>`: that library is built from the run's Library config (else the one called `<name>`), on the
-    torso and mount the space's `config` records. The run is refused unless it writes the same space (same hash).
-  - any other name: a File library over that space. The Library field must be empty, `file`, or the space's name.
-  - The body is the file's graph. With no graph, it is the library's default limb in every slot; a File library's is
-    `codesigner:default_limb`, else the first effector a slot takes, with the first cap that fits it.
-- **File library.** Recorded as `file`, but never picked by name: a `.cdrf` body picks it. It reads a chain-profile space and builds each body through CDRF:
-  graph → [[Resolve]] → [[VSim converter]] → codesigner's body record. Free module features become Module
-  parameters the search tunes. A space outside the profile is refused with every reason.
-- **Runtime.** Codesigner's own libraries don't go through CDRF when running: they build VSim bodies directly,
-  which is about 4× faster. CDRF is their export format. The File library is the exception, because it has no other
-  way to build a space it didn't write.
+- **Libraries are files.** `simple.cdrf` and `hand.cdrf` ship with codesigner. A registry name is a file plus
+  overrides: `basic` keeps three of simple's modules, and `simple_continuous` searches only values. A Library config
+  overrides space parameters, node-type features, the module subset and `parameter_only`.
+- **A run edits the space.** Before the search starts, the run puts the body on its root (a root type in the file, a
+  body kind, or slots for the general root). The task then writes the mount as the root's [[Anchors|anchor]], and a
+  planar task turns every drive axis onto its plane's normal. Then the space is sealed: graphs still change, the
+  space does not.
+- **Runtime.** Each body is a graph in the held document. Bodies are built as one batch: graphs →
+  [[Resolve]] → [[VSim converter]] → codesigner's body record.
+- **Checkpoints** store the sealed space, so a run is rebuilt without library code. Loading against another library
+  checks the space hash: a different grammar is refused, and different values only warn.
+- **`.cdrf` bodies.** A run's Body field may name a `.cdrf` file. The file is its own library: its space, with the
+  body its one graph on that graph's root type. With no graph, the body is the default limb in every slot. The
+  Library field must be empty.
 - **From the command line:** `codesigner export <library> [--body F] [key=value ...] -o out.cdrf`. `--body` adds a
-  body file as the graph, on that file's torso. Each `key=value` is a library setting, such as `density=900`. The
-  torso floats: to export a mount, use `export_cdrf(morphology, root_axes)`.
+  body file as the graph, on that file's root. Each `key=value` is a library override, such as `parameter_only=true`.
+  The root floats.
 
   ```
   codesigner export simple --body ant_benchmark -o ant.cdrf
   cdrf check ant.cdrf
   ```
 
-## Rules
-- A `codesigner/` space is checked against the library on read: if the library has changed since the export, the
-  space no longer matches and is refused, naming the differences.
-
 ## Relates To
 - [[Guides/index|Guides]]: parent
-- [[Chain profile]]: what the File library reads
-- [[One-way conversion]]: why runtime stays off CDRF
+- [[Chain profile]]: what a library file holds
+- [[One-way conversion]]: files are the source, simulator files are output

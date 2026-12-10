@@ -14,11 +14,10 @@ start a CDRF file; after that, the CDRF file is the source and nothing reads a s
   and commits it. Nothing reads a `.vsim` file.
 - **Consequence.** The committed CDRF file is the source; simulator files are build output, like compiled code. No run
   reads a simulator file, and an imported robot is never re-imported over its edited `.cdrf`.
-- **Runtime.** Codesigner's code libraries build bodies directly rather than through CDRF: the CDRF path was about 4×
-  slower per body (2.8 ms against 0.64 ms). Tests compare the two on a fixed set of bodies. The File library is the exception,
-  since CDRF is the only description it has.
+- **Runtime.** Codesigner's libraries are CDRF files, and every body is built through CDRF, in batches. The same
+  direction holds: graph to simulator file, never back.
 
 ## Relates To
 - [[Decisions/index|Decisions]]: parent
 - [[Pipeline/Converters/index|Converters]]: the one direction
-- [[Codesigner]]: the runtime exception
+- [[Codesigner]]: builds every body through CDRF

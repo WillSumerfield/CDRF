@@ -3,7 +3,7 @@ title: VSim converter
 tags: [leaf]
 ---
 ## Summary
-Writes a graph as a `.vsim` robot file for the VSim simulator. It is the converter codesigner's File library runs on
+Writes a graph as a `.vsim` robot file for the VSim simulator. It is the converter every codesigner library builds its bodies with
 every body, so it is tested against codesigner's own body builder on a fixed set of bodies (Simple, Basic and hand).
 The two XML files match to 1e-12 and VSim imports the same body from both, once names are mapped and each link's
 quantities are moved into one common frame.
@@ -46,4 +46,4 @@ vsim.save(vsim.convert(doc), "walker.vsim")
 ## Relates To
 - [[Pipeline/Converters/index|Converters]]: parent
 - [[Cylinders become capsules in VSim]]: why cylinders are kept in CDRF
-- [[Codesigner]]: the File library that runs it
+- [[Codesigner]]: the libraries that run it

@@ -59,7 +59,7 @@ them (`<edge>/0.stage`), with mass from `<sim>:stage_mass` and `<sim>:stage_iner
 | `initial` | reported unless 0 | same | same |
 
 Every file starts its joints at 0. `initial` is in the [[Resolve|resolved]] joint for whatever sets the robot up;
-codesigner's File library reads it there.
+codesigner's libraries read it there.
 
 ## Reference
 - [[Reference/05 Materials and edge types#Joints **E**|§7.2 Joints]]
