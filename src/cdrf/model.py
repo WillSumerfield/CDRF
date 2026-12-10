@@ -519,6 +519,50 @@ class CDRF:
     graphs: Optional[dict[str, Graph]] = None
     base: Optional[Path] = field(default=None, compare=False, metadata={"json": False})
 
+    # Copy-on-write edits (see `cdrf.edit`): each returns a new document; a Space edit re-points every graph.
+
+    @property
+    def hash(self) -> str:
+        """The space's hash (SPEC §12)."""
+        from .hashing import space_hash
+        return space_hash(self.space)
+
+    def with_node_type(self, name: str, t: Optional[NodeType]) -> "CDRF":
+        """Node type `name` set to `t`, or removed when `None`."""
+        from .edit import with_type
+        return with_type(self, "node", name, t)
+
+    def with_edge_type(self, name: str, t: Optional[EdgeType]) -> "CDRF":
+        """Edge type `name` set to `t`, or removed when `None`."""
+        from .edit import with_type
+        return with_type(self, "edge", name, t)
+
+    def with_hyperedge_type(self, name: str, t: Optional[HyperedgeType]) -> "CDRF":
+        """Hyperedge type `name` set to `t`, or removed when `None`."""
+        from .edit import with_type
+        return with_type(self, "hyperedge", name, t)
+
+    def with_feature(self, type: str, feature: str, f: Optional[Feature] = None, kind: str = "node",
+                     **fields) -> "CDRF":
+        """A type's feature replaced, or its fields changed: `cdrf.edit.with_feature`."""
+        from .edit import with_feature
+        return with_feature(self, type, feature, f, kind, **fields)
+
+    def with_parameter(self, name: str, p: Optional[Feature] = None, remove: bool = False, **fields) -> "CDRF":
+        """A space parameter replaced, changed or removed: `cdrf.edit.with_parameter`."""
+        from .edit import with_parameter
+        return with_parameter(self, name, p, remove, **fields)
+
+    def with_setting(self, key: str, value: Any) -> "CDRF":
+        """A space setting set, dotted for a nested one: `cdrf.edit.with_setting`."""
+        from .edit import with_setting
+        return with_setting(self, key, value)
+
+    def with_graph(self, name: str, g: Optional[Graph]) -> "CDRF":
+        """Graph `name` set to `g` (pointed at this space), or dropped when `None`."""
+        from .edit import with_graph
+        return with_graph(self, name, g)
+
 
 # --- codec ----------------------------------------------------------------------------------------------------
 

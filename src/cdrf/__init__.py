@@ -1,5 +1,6 @@
 """CDRF, the Co-Design Robot Format: read, write, validate, hash and resolve robot design spaces. See SPEC.md."""
 from .expr import ExprError
+from .edit import GraphBuilder
 from .files import Problem, ValidationError, read, save, schema_problems, write
 from .frames import Tf
 from .hashing import canonical, space_hash
@@ -9,6 +10,6 @@ from .resolve import Resolved, ResolvedBatch, resolve, resolve_many
 from .space import Registry, load
 from .validate import check, validate
 
-__all__ = ["resolve_many", "ResolvedBatch", "VERSION", "CDRF", "Space", "Graph", "read", "write", "save", "schema_problems", "validate", "check",
+__all__ = ["GraphBuilder", "resolve_many", "ResolvedBatch", "VERSION", "CDRF", "Space", "Graph", "read", "write", "save", "schema_problems", "validate", "check",
            "space_hash", "canonical", "load", "Registry", "resolve", "Resolved", "layout", "Layout", "Tf", "Problem",
            "ValidationError", "ExprError"]
