@@ -63,7 +63,7 @@ Space parameters codesigner reads; all optional unless marked.
 | `codesigner:root_radius`, `root_out`, `root_bend` | real, axis, axis | | the **general root** a tool writes for a kind with no named type: a sphere of that radius, slots facing `root_out`, bent toward `root_bend` (axes such as `+x`, `-y`) |
 | `codesigner:root_density` or `root_mass` | real | | the general root's default density, or its mass as a solid sphere; a parametric root derives default density from mass and default volume, then searched values may change mass |
 | `codesigner:parametric_root` | bool | `false` | the general-root generator declares `root_radius`, `root_density` and shared `slot_tilt` features; radius scales slot offsets, tilt rotates each slot about its local bend axis |
-| `codesigner:feature_overrides` | tree | | wildcard `type.feature` overrides retained for generated roots; search permissions do not collapse feature ranges |
+| `codesigner:feature_overrides` | string (JSON object) | | wildcard `type.feature` overrides retained for generated roots; search permissions do not collapse feature ranges |
 | `codesigner:tip` | tree | | the automatic contact-sensor type for non-cap leaves; absent legal joins add no tip. See Tip selection below |
 | `codesigner:tip_own_link` | bool | `false` | keep each applicable leaf its own link, so the tip reads it alone |
 | `codesigner:default_limb` | string | required for default limbs | the starting limb: a `<kind>` with a graph `limb.<kind>` |
