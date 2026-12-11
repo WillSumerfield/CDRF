@@ -21,13 +21,18 @@ root ─ s0: Hip → Knee → Knee → Foot
 - **Root.** Node types with `root: true`, ports `s0 … sN` (the **slots**), in group `roots`. `codesigner:root` says
   which is in use. Its free numeric features are root parameters; a tool may swap in its own anchor for mounting.
 - **Modules** are the types listed in `codesigner:modules`. Each is entered at one port and has no anchor; a plain
-  module's other ports, in order, are its **out ports**.
+  module's physical ports with legal module-child joins, in declaration order, are its **out ports**.
 - **Oriented modules** have an integer feature `entry`: each value is a way to attach it (a hand phalanx entered at
-  one of many holes). Edge types say, in `where`, which entries of parent and child meet.
+  one of many holes). Edge types say, in `where`, which entries of parent and child meet. Every entry identifies
+  one physical incoming port. Child positions identify the same physical ports across orientations, with occupied
+  or unavailable positions kept empty.
 - **Kinds.** A **cap** holds nothing (an end piece). An **effector** has drives (a motor). A **connector** is the rest
   (a spacer).
 - **Trees.** A module holds at most one child on each out port and may fill several. Where two edge types join the
-  same pair the same way, the first declared wins.
+  same physical pair the same way, the first declared wins. Child ports may stay empty; caps are optional. Each
+  complete tree respects both its longest-path and total-module limits, and each effector owns exactly one joint.
+- **Tips.** Automatic tip sensors attach only to non-cap leaves, excluding their entry port. Ambiguous placements
+  require fixed `codesigner:tip_port` metadata, optionally overridden for an entry; automatic ids end in `_tip`.
 - **Values.** A module or root's free `real` features are search values with `min` and `max`: one per node, or per type
   when `shared`. A fixed one is a constant.
 - **Node ids** are `root`, and `s<slot>` plus `_<k>` per step down, `k` the out port: `s1_0_0` is the third part

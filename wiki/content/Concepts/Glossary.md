@@ -31,7 +31,7 @@ Every CDRF term, one line each, linked to its page.
 | **Pattern** | space | a way to name many types at once. See [[Patterns]] |
 | **Port** | space | a frame on a node type where an edge attaches. See [[Ports]] |
 | **Pose** | converter | where each part sits relative to the base with every joint at 0. See [[Layout]] |
-| **Profile** | space | extra rules a space keeps for a kind of tool. See [[Chain profile]] |
+| **Profile** | space | extra rules a space keeps for a kind of tool; the chain profile supports physical-port trees, with chains as a special case. See [[Chain profile]] |
 | **Sidecar** | converter | a JSON file next to a converter's output, reporting what the target couldn't hold. See [[Sidecar]] |
 | **Site** | space | a frame on a node type for sensors, tendons and thrust. See [[Sites]] |
 | **Slider-crank** | space | a hyperedge type whose drive pushes a pin along a rail, and a rod passes the push to a crank. See [[Slider cranks]] |
