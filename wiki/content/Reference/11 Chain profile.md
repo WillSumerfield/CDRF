@@ -61,13 +61,16 @@ Space parameters codesigner reads; all optional unless marked.
 | `codesigner:root` | tree | the first root type | the root type in use |
 | `codesigner:root_<kind>` | tree | | the root type a root kind names (such as `palm`) |
 | `codesigner:root_radius`, `root_out`, `root_bend` | real, axis, axis | | the **general root** a tool writes for a kind with no named type: a sphere of that radius, slots facing `root_out`, bent toward `root_bend` (axes such as `+x`, `-y`) |
-| `codesigner:root_density` or `root_mass` | real | | the general root's density, or its mass as a solid sphere |
+| `codesigner:root_density` or `root_mass` | real | | the general root's default density, or its mass as a solid sphere; a parametric root derives default density from mass and default volume, then searched values may change mass |
+| `codesigner:parametric_root` | bool | `false` | the general-root generator declares `root_radius`, `root_density` and shared `slot_tilt` features; radius scales slot offsets, tilt rotates each slot about its local bend axis |
+| `codesigner:feature_overrides` | tree | | wildcard `type.feature` overrides retained for generated roots; search permissions do not collapse feature ranges |
 | `codesigner:tip` | tree | | the automatic contact-sensor type for non-cap leaves; absent legal joins add no tip. See Tip selection below |
 | `codesigner:tip_own_link` | bool | `false` | keep each applicable leaf its own link, so the tip reads it alone |
 | `codesigner:default_limb` | string | required for default limbs | the starting limb: a `<kind>` with a graph `limb.<kind>` |
 | `codesigner:max_depth` | integer | `4` | positive integer: most modules on a root-to-leaf path, root excluded, caps included |
 | `codesigner:max_modules` | integer | `codesigner:max_depth` | positive integer: most modules in one slot tree, including caps |
-| `codesigner:parameter_only` | bool | `false` | searches keep the starting topology and change only values |
+| `codesigner:parameter_only` | bool | `false` | values-only shorthand when `search_mode` is absent |
+| `codesigner:search_mode` | string | derived from `parameter_only` | `combined`, `values_only` or `topology_only`; respectively search modules and values, hold the starting skeleton, or disable numerical search while retaining/copying values and giving fresh modules defaults |
 | `codesigner:vsim_frames` | string | `base` | where VSim link frames sit: `base` or `joint` |
 | `codesigner:assets` | string | | a codesigner asset set (such as `BLEAP`) that mesh paths are relative to; else they are relative to the file |
 | `codesigner:mount_<x>` | real | codesigner's | how a task's mount joints are built as the root's anchor. `<x>`: `slide_gear`, `hinge_gear`, `effort`, `slide_velocity`, `hinge_velocity`, `stage_mass`, `stage_inertia`; `damping`, `stiffness`, `friction`, `armature` (any given writes all four on every mount joint) |

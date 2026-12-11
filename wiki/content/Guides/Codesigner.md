@@ -20,7 +20,9 @@ cdrf.save(lib.export(["robot"]), "ant.cdrf")    # the space and that graph
 ## Details
 - **Libraries are files.** `simple.cdrf` and `hand.cdrf` ship with codesigner. A registry name is a file plus
   overrides: `basic` keeps three of simple's modules, and `simple_continuous` searches only values. A Library config
-  overrides space parameters, node-type features, the module subset and `parameter_only`.
+  overrides space parameters, node-type features, the module subset and `search_mode` (`combined`, `values_only`,
+  `topology_only`); `parameter_only` is a values-only shorthand. Simple roots expose radius, density and shared
+  slot tilt; planar setup fixes tilt to zero. Wildcard feature overrides also apply to generated roots.
 - **A run edits the space.** Before the search starts, the run puts the body on its root (a root type in the file, a
   body kind, or slots for the general root). The task then writes the mount as the root's [[Anchors|anchor]], and a
   planar task turns every drive axis onto its plane's normal. Then the space is sealed: graphs still change, the
