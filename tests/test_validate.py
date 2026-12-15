@@ -105,24 +105,23 @@ def test_where_filter(walker):
     assert "`where`" in msg and "/graphs/g/edges/e4" in msg and "/graphs/g/edges/e2" not in msg
 
 
-def test_a_tree_names_only_node_types(walker):
-    walker["space"]["parameters"]["limb"] = {"type": "tree", "value": ["Knee", ["Knee", None, ["Hand"]], None]}
-    assert "tree 'limb': no node type 'Hand'" in messages(cdrf.validate(make(walker["space"])))
+def test_a_reference_names_only_existing_node_types(walker):
+    walker["space"]["parameters"]["part"] = {"type": "node_type", "value": "Hand"}
+    assert "no node type 'Hand'" in messages(cdrf.validate(make(walker["space"])))
 
 
-def test_a_graph_sets_no_tree(walker):
-    walker["space"]["parameters"]["limb"] = {"type": "tree", "value": ["Knee"]}
+def test_a_graph_sets_no_reference(walker):
+    walker["space"]["parameters"]["part"] = {"type": "node_type", "value": "Knee"}
     g = graph_of(walker)
-    g.setdefault("parameters", {})["limb"] = 1
-    assert "'limb' is a tree, not a value" in messages(cdrf.validate(make(walker["space"], g)))
+    g.setdefault("parameters", {})["part"] = "Knee"
+    assert "'part' is a node_type reference, not a value" in messages(cdrf.validate(make(walker["space"], g)))
 
 
-def test_a_tree_round_trips(walker):
-    tree = ["Knee", ["Knee", None, ["Knee"]], None]
-    walker["space"]["parameters"]["limb"] = {"type": "tree", "value": tree}
+def test_a_reference_round_trips(walker):
+    walker["space"]["parameters"]["part"] = {"type": "node_type", "value": "Knee"}
     doc = make(walker["space"], graph_of(walker))
     assert cdrf.validate(doc) == []
-    assert encode(doc.space)["parameters"]["limb"]["value"] == tree
+    assert encode(doc.space)["parameters"]["part"]["value"] == "Knee"
 
 
 HYPER_RULES = {

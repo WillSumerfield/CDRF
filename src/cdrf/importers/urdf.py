@@ -167,8 +167,8 @@ def read_urdf(source: Union[str, Path], name: Optional[str] = None) -> tuple[CDR
     for j in joints:
         p, c, jn = _name(j.find("parent").get("link")), _name(j.find("child").get("link")), j.get("name")
         jt = _joint(j, rep, driven=jn in gear)
-        edge_types[c] = {"parent": p, "parent_port": f"j_{_name(jn)}", "child": c, "joints": [jt] if jt else []}
-        edges[c] = {"type": c, "parent": p, "child": c, "parent_port": f"j_{_name(jn)}"}
+        edge_types[c] = {"child_port": "in", "parent": p, "parent_port": f"j_{_name(jn)}", "child": c, "joints": [jt] if jt else []}
+        edges[c] = {"child_port": "in", "type": c, "parent": p, "child": c, "parent_port": f"j_{_name(jn)}"}
         mim = j.find("mimic")
         if mim is not None:
             lead = next(x for x in joints if x.get("name") == mim.get("joint"))

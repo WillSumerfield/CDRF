@@ -1,7 +1,7 @@
 """A space with its imports loaded (SPEC §4.1): every type under one qualified name, patterns (§3.4), scopes.
 
-Names are qualified relative to the root space: a local type is `Name`, an imported one `alias:Name`, one imported
-by an import `alias:inner:Name`. Each element remembers the space (`Ctx`) it was declared in, whose own names it
+Names are qualified relative to the root space: a local type is `Name`, an imported one `alias.Name`, one imported
+by an import `alias.inner.Name`. Each element remembers the space (`Ctx`) it was declared in, whose own names it
 reads.
 """
 from __future__ import annotations
@@ -24,6 +24,7 @@ class Ctx:
     prefix: str
     where: str
     base: Optional[Path]
+    graphs: Optional[dict] = None
 
     def q(self, name: str) -> str:
         """`name` as written in this space, qualified from the root."""
@@ -32,6 +33,10 @@ class Ctx:
     def local(self, qual: str) -> Optional[str]:
         """`qual` as this space writes it, or `None` when it isn't visible here."""
         return qual[len(self.prefix):] if qual.startswith(self.prefix) else None
+
+    def asset_base(self, path: str) -> Optional[Path]:
+        origin = (self.space.asset_sources or {}).get(path)
+        return origin[1] if origin is not None and origin[0] == (self.space.assets or {}).get(path) else self.base
 
 
 @dataclass
@@ -45,7 +50,7 @@ class Registry:
     materials: dict[str, tuple] = field(default_factory=dict)
     parameters: dict[str, tuple[Feature, Ctx]] = field(default_factory=dict)
     groups: dict[str, tuple[Feature, Ctx]] = field(default_factory=dict)
-    trees: dict[str, tuple[Feature, Ctx]] = field(default_factory=dict)
+    references: dict[str, tuple[Feature, Ctx]] = field(default_factory=dict)
     collision_groups: dict[str, tuple] = field(default_factory=dict)
     ctxs: list[Ctx] = field(default_factory=list)
     problems: list[Problem] = field(default_factory=list)
@@ -141,26 +146,26 @@ class Registry:
                     add("edge", [q], n)
         for q, (ht, ctx) in self.hyperedge_types.items():
             for n in names_in({k: v for k, v in encode(ht).items() if k != "features"}):
-                role, _, f = n.partition(".")
-                m = ht.members.get(role) if f else None
-                if m is None:
+                roles = [role for role in ht.members if n.startswith(role + ".")]
+                if not roles:
                     add("hyperedge", [q], n)
-                elif m.node is not None:
-                    add("node", self.quiet_match(ctx, m.node, "node"), f)
                 else:
-                    add("edge", self.quiet_match(ctx, m.edge, "edge"), f)
+                    for role in roles:
+                        m, f = ht.members[role], n[len(role) + 1:]
+                        kind, pattern = ("node", m.node) if m.node is not None else ("edge", m.edge)
+                        add(kind, self.quiet_match(ctx, pattern, kind), f)
         for ctx in self.ctxs:
             for c in ctx.space.constraints or []:
-                if c.node_type is not None:
+                if c.expr is not None and c.node_type is not None:
                     for n in bare(c.expr):
                         add("node", [ctx.q(c.node_type)], n)
         self._reads = out
         return out
 
     def user_features(self, kind: str, qual: str, features: Optional[dict]) -> set[str]:
-        """Features of a type that no expression and no spec field reads, excluding `sim:` features."""
+        """Features read by neither expressions nor the spec, excluding simulator features."""
         read_ = self.reads().get((kind, qual), set())
-        return {f for f in features or {} if f not in read_ and ":" not in f}
+        return {f for f in features or {} if f not in read_ and not f.startswith(("mujoco.", "vsim.", "urdf."))}
 
 
 def _strings(v) -> Iterable[str]:
@@ -178,14 +183,15 @@ def find_space(ref: SpaceRef, base: Optional[Path], search: Iterable[Path]) -> O
     """The document holding the space `ref` names: by `ref.path` (relative to `base`), else the first `.cdrf`
     under `search` with that name and hash."""
     from .hashing import space_hash
+    search = tuple(search)
     if ref.path is not None:
         p = (base or Path.cwd()) / ref.path
         if p.is_file():
-            return read(p)
+            return read(p, search=search)
     for d in search:
         for p in sorted(Path(d).rglob("*.cdrf")):
             try:
-                doc = read(p)
+                doc = read(p, search=search)
             except Exception:
                 continue
             if doc.space is not None and doc.space.name == ref.name and space_hash(doc.space) == ref.hash:
@@ -222,6 +228,12 @@ def _load(space: Space, base: Optional[Path], search: list) -> Registry:
     def add(ctx: Ctx, stack: tuple):
         reg.ctxs.append(ctx)
         s = ctx.space
+        aliases = {name.split(".")[0] for name in s.imports or {}}
+        for attr in ("parameters", "node_types", "edge_types", "hyperedge_types", "materials"):
+            for name in getattr(s, attr) or {}:
+                if name.split(".")[0] in aliases:
+                    reg.problems.append(Problem(ctx.where + pointer(attr, name),
+                                                f"local name {name!r} collides with an import namespace"))
         for name, ref in (s.imports or {}).items():
             where = ctx.where + pointer("imports", name)
             if (ref.name, ref.hash) in stack:
@@ -231,18 +243,21 @@ def _load(space: Space, base: Optional[Path], search: list) -> Registry:
             if doc is None or doc.space is None:
                 reg.problems.append(Problem(where, f"space {ref.name!r} {ref.hash} not found"))
                 continue
+            if doc.space.name != ref.name:
+                reg.problems.append(Problem(where + "/name", f"space names {doc.space.name!r}, not {ref.name!r}"))
+                continue
             got = space_hash(doc.space)
             if got != ref.hash:
                 reg.problems.append(Problem(where, f"space {ref.name!r} hashes to {got}, not {ref.hash}"))
                 continue
-            add(Ctx(doc.space, ctx.q(name + ":"), f"{ctx.prefix}{name}:/space", doc.base),
+            add(Ctx(doc.space, ctx.q(name + "."), f"{ctx.prefix}{name}:/space", doc.base, doc.graphs),
                 stack + ((ref.name, ref.hash),))
         for attr, table in (("node_types", reg.node_types), ("edge_types", reg.edge_types),
                             ("hyperedge_types", reg.hyperedge_types), ("materials", reg.materials)):
             for name, v in (getattr(s, attr) or {}).items():
                 table[ctx.q(name)] = (v, ctx)
         for name, p in (s.parameters or {}).items():
-            {"group": reg.groups, "tree": reg.trees}.get(p.type, reg.parameters)[ctx.q(name)] = (p, ctx)
+            {"group": reg.groups, "node_type": reg.references, "graph": reg.references}.get(p.type, reg.parameters)[ctx.q(name)] = (p, ctx)
         for name, g in ((s.collision.groups if s.collision else None) or {}).items():
             reg.collision_groups[ctx.q(name)] = (g, ctx)
 

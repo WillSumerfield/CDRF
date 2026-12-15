@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import json
+import dataclasses
+import os
 import shutil
 from functools import lru_cache
 from pathlib import Path
 from typing import Union
 
-from .model import CDRF, decode, encode
+from .model import CDRF, NamedMap, decode, encode
 
 SCHEMA = Path(__file__).parent / "schema" / "cdrf.schema.json"
 
@@ -34,6 +36,32 @@ def pointer(*parts) -> str:
     return "".join("/" + str(p).replace("~", "~0").replace("/", "~1") for p in parts)
 
 
+def source_problems(doc: CDRF, problems) -> list[Problem]:
+    """Point semantic failures into the input's namespace containers, preserving direct full-path keys."""
+    out = []
+    for problem in problems:
+        if not problem.pointer.startswith("/"):
+            out.append(problem)
+            continue
+        value, path = doc, []
+        for part in problem.pointer[1:].split("/"):
+            name = part.replace("~1", "/").replace("~0", "~")
+            if isinstance(value, NamedMap) and name in value:
+                path.extend(value.paths.get(name, (name,)))
+            else:
+                path.append(name)
+            if dataclasses.is_dataclass(value):
+                value = getattr(value, name, None)
+            elif isinstance(value, dict):
+                value = value.get(name)
+            elif isinstance(value, list) and name.isdigit() and int(name) < len(value):
+                value = value[int(name)]
+            else:
+                value = None
+        out.append(Problem(pointer(*path), problem.message))
+    return out
+
+
 @lru_cache(maxsize=1)
 def _validator():
     import jsonschema
@@ -52,12 +80,13 @@ def schema_problems(data) -> list[Problem]:
     return out
 
 
-def read(source: Union[str, Path, dict], schema: bool = True) -> CDRF:
+def read(source: Union[str, Path, dict], schema: bool = True, search=()) -> CDRF:
     """Read a `.cdrf` document.
 
     - `source`: a path, JSON text, or already-parsed JSON. A path sets `CDRF.base` to its directory.
     - `schema`: check `source` against the JSON schema. Pass `False` only for JSON a program built itself; the
       first check imports `jsonschema`, which can take a second.
+    - `search`: directories used to locate a derived Space's source by name and hash.
 
     Raises `ValidationError` when `schema` is set and the JSON breaks the schema. Semantic rules are checked by
     `validate`.
@@ -74,7 +103,20 @@ def read(source: Union[str, Path, dict], schema: bool = True) -> CDRF:
     problems = schema_problems(data) if schema else []
     if problems:
         raise ValidationError(problems)
-    doc = decode(CDRF, data)
+    asset_sources = None
+    if isinstance(data.get("space"), dict) and "extends" in data["space"]:
+        from .derive import materialize
+        data, asset_sources = materialize(data, base, search)
+        problems = schema_problems(data)
+        if problems:
+            raise ValidationError(problems)
+    try:
+        doc = decode(CDRF, data)
+    except ValueError as error:
+        raise ValidationError([Problem("", str(error))]) from error
+    if asset_sources:
+        from dataclasses import replace
+        doc = replace(doc, space=replace(doc.space, asset_sources=asset_sources))
     return doc if base is None else CDRF(doc.cdrf, doc.meta, doc.space, doc.graphs, base)
 
 
@@ -98,13 +140,24 @@ def save(doc: CDRF, path: Union[str, Path]) -> None:
     """Write `doc` to `path`, and copy its space's assets from `doc.base` beside it (same relative paths), so the
     folder is whole on its own; a copy already there is overwritten."""
     path = Path(path)
-    path.write_text(write(doc), encoding="utf-8")
-    if doc.base is None or doc.space is None or not doc.space.assets:
+    destination = path.resolve().parent
+    output = doc
+    if doc.space is not None and doc.base is not None and doc.space.imports:
+        refs = {name: dataclasses.replace(ref, path=os.path.relpath((doc.base / ref.path).resolve(), destination))
+                if ref.path is not None else ref for name, ref in doc.space.imports.items()}
+        output = dataclasses.replace(doc, space=dataclasses.replace(doc.space, imports=refs))
+    path.write_text(write(output), encoding="utf-8")
+    if doc.space is None or not doc.space.assets:
         return
-    src, dst = Path(doc.base).resolve(), path.resolve().parent
-    if src == dst:
-        return
+    from .space import Ctx
+    ctx, dst = Ctx(doc.space, "", "/space", doc.base), destination
     for rel in doc.space.assets:
+        origin = ctx.asset_base(rel)
+        if origin is None:
+            continue
+        src = Path(origin).resolve()
+        if src == dst:
+            continue
         to = dst / rel
         to.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src / rel, to)

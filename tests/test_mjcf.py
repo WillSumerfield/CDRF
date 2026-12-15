@@ -15,8 +15,8 @@ RAIL = {"anchor": {"type": "anchor", "value": "rail",
                    "values": {"rail": {"joints": [
                        {"type": "prismatic", "axis": [1, 0, 0], "driver": "none"},
                        {"type": "continuous", "axis": [0, 0, 1], "driver": "none"}]}}},
-        "mujoco:stage_mass": {"type": "real", "value": 0.01},
-        "mujoco:stage_inertia": {"type": "real", "value": 1e-6}}
+        "mujoco.stage_mass": {"type": "real", "value": 0.01},
+        "mujoco.stage_inertia": {"type": "real", "value": 1e-6}}
 
 
 def _compile(b, tmp_path):
@@ -162,10 +162,10 @@ def _hip_and_pads():
         {"type": "revolute", "driver": "child"}]
     s["node_types"]["Arm"]["ports"]["out2"] = {"xyz": [0.05, 0, 0.01]}
     s["edge_types"]["arm_end"]["child"] = "Plate"
-    s["edge_types"]["arm_end2"] = {"parent": "Arm", "parent_port": "out2", "child": "Plate"}
+    s["edge_types"]["arm_end2"] = {"child_port": "in", "parent": "Arm", "parent_port": "out2", "child": "Plate"}
     g = arm_graph("Plate")
     g["nodes"]["p"] = {"type": "Plate"}
-    g["edges"]["p"] = {"type": "arm_end2", "parent": "a", "child": "p", "parent_port": "out2"}
+    g["edges"]["p"] = {"child_port": "in", "type": "arm_end2", "parent": "a", "child": "p", "parent_port": "out2"}
     return make(s, g)
 
 

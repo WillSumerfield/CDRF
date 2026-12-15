@@ -1,7 +1,7 @@
 """The CDRF document as frozen dataclasses, one per JSON object of SPEC §2–§10.
 
 Every field is the JSON key of the same name; `None` means the key is absent, so a read document writes back
-exactly (no defaults are injected). Fields marked **E** in the spec hold a literal or an expression string, typed
+without injecting defaults. Derived-Space recipes are materialized before decoding. Fields marked **E** in the spec hold a literal or an expression string, typed
 `Any` here.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Union
 
-VERSION = "2.0"
+VERSION = "3.0"
 Num = Any  # a number or an expression string
 Pattern = Union[str, list]  # SPEC §3.4
 
@@ -354,8 +354,8 @@ class Compliance:
 class EdgeType:
     parent: Pattern
     child: Pattern
-    parent_port: Optional[str] = None
-    child_port: Optional[str] = None
+    parent_port: str
+    child_port: str
     where: Optional[str] = None
     mate: Optional[Frame] = None
     joints: Optional[list[Joint]] = None
@@ -447,9 +447,13 @@ class Settings:
 
 @dataclass(frozen=True)
 class Constraint:
-    expr: str
+    expr: Optional[str] = None
     node_type: Optional[str] = None
     description: Optional[str] = None
+    kind: Optional[str] = None
+    types: Optional[Pattern] = None
+    min: Optional[int] = None
+    max: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -466,6 +470,8 @@ class Space:
     collision: Optional[CollisionRules] = None
     constraints: Optional[list[Constraint]] = None
     assets: Optional[dict[str, str]] = None
+    default_root: Optional[str] = None
+    asset_sources: Optional[dict] = field(default=None, compare=False, metadata={"json": False})
 
 
 @dataclass(frozen=True)
@@ -480,15 +486,15 @@ class Edge:
     type: str
     parent: str
     child: str
-    parent_port: Optional[str] = None
-    child_port: Optional[str] = None
+    parent_port: str
+    child_port: str
     features: Optional[dict] = None
     initial: Optional[list] = None
 
     @property
     def ports(self) -> tuple[str, str]:
-        """`(parent port, child port)`, defaults filled."""
-        return self.parent_port or "out", self.child_port or "in"
+        """The explicitly selected `(parent port, child port)`."""
+        return self.parent_port, self.child_port
 
 
 @dataclass(frozen=True)
@@ -568,6 +574,66 @@ class CDRF:
 
 _HINTS: dict[type, dict] = {}
 
+_NAMED_FIELDS = {
+    "CDRF": {"graphs"},
+    "Space": {"imports", "parameters", "materials", "node_types", "edge_types", "hyperedge_types"},
+    "NodeType": {"features", "ports", "sites", "drives"},
+    "EdgeType": {"features"},
+    "HyperedgeType": {"features", "members"},
+    "Feature": {"values"},
+    "CollisionRules": {"groups"},
+    "Graph": {"parameters", "shared", "nodes", "edges", "hyperedges"},
+    "Node": {"features"},
+    "Edge": {"features"},
+    "Hyperedge": {"features", "members"},
+}
+
+
+class NamedMap(dict):
+    """Qualified entries with their original paths within the serialized collection."""
+
+    def __init__(self, values=(), paths=None):
+        super().__init__(values)
+        self.paths = paths or {}
+
+
+def flatten_namespaces(values: dict, prefix: str = "", path: tuple = ()) -> dict:
+    """Named entries as full dot paths; a single-map array is a namespace."""
+    out = NamedMap()
+    for name, value in values.items():
+        qual = prefix + name
+        if isinstance(value, list) and len(value) == 1 and isinstance(value[0], dict):
+            entries = flatten_namespaces(value[0], qual + ".", path + (name, 0))
+        else:
+            entries = NamedMap({qual: value}, {qual: path + (name,)})
+        overlap = out.keys() & entries.keys()
+        if overlap:
+            raise ValueError(f"duplicate namespaced declarations: {sorted(overlap)}")
+        out.update(entries)
+        out.paths.update(entries.paths)
+    return out
+
+
+def nest_namespaces(values: dict) -> dict:
+    """Full dot paths as nested single-map arrays, preserving declaration order."""
+    out = {}
+    for name, value in values.items():
+        parts = name.split(".")
+        dest = out
+        for part in parts[:-1]:
+            if part not in dest:
+                dest[part] = [{}]
+            container = dest[part]
+            if not (isinstance(container, list) and len(container) == 1 and isinstance(container[0], dict)):
+                raise ValueError(f"namespace {part!r} collides with a declaration")
+            dest = container[0]
+        if parts[-1] in dest:
+            raise ValueError(f"duplicate declaration or namespace {name!r}")
+        dest[parts[-1]] = value
+    if list(flatten_namespaces(out)) != list(values):
+        return dict(values)
+    return out
+
 
 def _hints(cls: type) -> dict:
     if cls not in _HINTS:
@@ -599,20 +665,39 @@ def decode(tp, v):
         return [decode(x, i) for i in v]
     if origin is dict:
         x = (typing.get_args(tp) or (str, Any))[1]
-        return {k: decode(x, i) for k, i in v.items()}
+        out = {k: decode(x, i) for k, i in v.items()}
+        return NamedMap(out, v.paths) if isinstance(v, NamedMap) else out
     if dataclasses.is_dataclass(tp):
         hints = _hints(tp)
-        return tp(**{k: decode(hints[k], i) for k, i in v.items()})
+        named = _NAMED_FIELDS.get(tp.__name__, ())
+        fields = {}
+        for k, value in v.items():
+            if k in named and isinstance(value, dict):
+                value = flatten_namespaces(value)
+                nest_namespaces(value)
+                if tp is Graph and k == "shared":
+                    value = {q: flatten_namespaces(features) for q, features in value.items()}
+            fields[k] = decode(hints[k], value)
+        return tp(**fields)
     return v
 
 
-def encode(v):
+def encode(v, namespaces: bool = True):
     """The JSON value of a dataclass tree; `None` fields are left out."""
     if dataclasses.is_dataclass(v):
-        return {f.name: encode(getattr(v, f.name)) for f in dataclasses.fields(v)
-                if f.metadata.get("json", True) and getattr(v, f.name) is not None}
+        out = {}
+        named = _NAMED_FIELDS.get(type(v).__name__, ())
+        for f in dataclasses.fields(v):
+            value = getattr(v, f.name)
+            if not f.metadata.get("json", True) or value is None:
+                continue
+            value = encode(value, namespaces)
+            if namespaces and type(v) is Graph and f.name == "shared":
+                value = {q: nest_namespaces(features) for q, features in value.items()}
+            out[f.name] = nest_namespaces(value) if namespaces and f.name in named and isinstance(value, dict) else value
+        return out
     if isinstance(v, list):
-        return [encode(i) for i in v]
+        return [encode(i, namespaces) for i in v]
     if isinstance(v, dict):
-        return {k: encode(i) for k, i in v.items()}
+        return {k: encode(i, namespaces) for k, i in v.items()}
     return v

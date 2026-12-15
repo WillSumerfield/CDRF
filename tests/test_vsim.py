@@ -39,8 +39,8 @@ def test_an_anchor_pins_a_link_with_stages_between_its_joints():
                          "values": {"rail": {"joints": [
                              {"type": "prismatic", "axis": [1, 0, 0], "driver": "none"},
                              {"type": "continuous", "axis": [0, 0, 1], "driver": "none"}]}}},
-              "vsim:stage_mass": {"type": "real", "value": 0.01},
-              "vsim:stage_inertia": {"type": "real", "value": 1e-6}}
+              "vsim.stage_mass": {"type": "real", "value": 0.01},
+              "vsim.stage_inertia": {"type": "real", "value": 1e-6}}
     b = vsim.convert(make(_space(features=anchor), _graph("Tip")))
     assert b.fixed
     root = ET.fromstring(b.xml)

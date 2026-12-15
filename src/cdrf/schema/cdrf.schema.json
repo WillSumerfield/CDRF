@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "urn:cdrf:2.0:schema",
-  "title": "CDRF 2.0 (Co-Design Robot Format)",
+  "$id": "urn:cdrf:3.0:schema",
+  "title": "CDRF 3.0 (Co-Design Robot Format)",
   "description": "Structure of a .cdrf file. Semantic rules (type matches, expressions, hashes, constraints) are in SPEC.md.",
   "type": "object",
   "required": [
@@ -22,7 +22,7 @@
   "additionalProperties": false,
   "properties": {
     "cdrf": {
-      "const": "2.0"
+      "const": "3.0"
     },
     "meta": {
       "$ref": "#/$defs/meta"
@@ -33,10 +33,22 @@
     "graphs": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/$defs/id"
+        "$ref": "#/$defs/name_id"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/graph"
+        "oneOf": [
+          {
+            "$ref": "#/$defs/graph"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_0"
+            }
+          }
+        ]
       }
     }
   },
@@ -131,23 +143,23 @@
     },
     "id": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_.-]+$"
+      "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$"
     },
     "ident": {
       "type": "string",
-      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
     },
     "type_name": {
       "type": "string",
-      "pattern": "^[A-Za-z0-9_.\\-/]+$"
+      "pattern": "^[A-Za-z0-9_\\-/]+(\\.[A-Za-z0-9_\\-/]+)*$"
     },
     "type_ref": {
       "type": "string",
-      "pattern": "^([A-Za-z_][A-Za-z0-9_]*:)?[A-Za-z0-9_.\\-/]+$"
+      "pattern": "^[A-Za-z0-9_\\-/]+(\\.[A-Za-z0-9_\\-/]+)*$"
     },
     "feature_name": {
       "type": "string",
-      "pattern": "^([a-z][a-z0-9_]*:)?[A-Za-z_][A-Za-z0-9_]*$"
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
     },
     "path": {
       "type": "string",
@@ -159,11 +171,11 @@
     },
     "role_site": {
       "type": "string",
-      "pattern": "^[A-Za-z_][A-Za-z0-9_]*\\.[A-Za-z0-9_.-]+$"
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*\\.[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$"
     },
     "pattern_one": {
       "type": "string",
-      "pattern": "^(re:.+|@([A-Za-z_][A-Za-z0-9_]*:)?[A-Za-z_][A-Za-z0-9_]*|([A-Za-z_][A-Za-z0-9_]*:)?[A-Za-z0-9_.\\-/]+)$"
+      "pattern": "^(re:.+|@[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*|[A-Za-z0-9_\\-/]+(\\.[A-Za-z0-9_\\-/]+)*)$"
     },
     "pattern": {
       "oneOf": [
@@ -181,7 +193,7 @@
     },
     "port_pattern": {
       "type": "string",
-      "pattern": "^(re:.+|[A-Za-z0-9_.-]+)$"
+      "pattern": "^(re:.+|[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*)$"
     },
     "meta": {
       "type": "object",
@@ -489,10 +501,22 @@
                 "additionalProperties": {
                   "oneOf": [
                     {
-                      "type": "null"
+                      "oneOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "$ref": "#/$defs/anchor"
+                        }
+                      ]
                     },
                     {
-                      "$ref": "#/$defs/anchor"
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 1,
+                      "items": {
+                        "$ref": "#/$defs/named_collection_1"
+                      }
                     }
                   ]
                 }
@@ -528,7 +552,19 @@
         "$ref": "#/$defs/feature_name"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/feature"
+        "oneOf": [
+          {
+            "$ref": "#/$defs/feature"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_2"
+            }
+          }
+        ]
       }
     },
     "parameter": {
@@ -568,10 +604,29 @@
           ],
           "properties": {
             "type": {
-              "const": "tree"
+              "const": "node_type"
             },
             "value": {
-              "$ref": "#/$defs/tree_node"
+              "$ref": "#/$defs/type_ref"
+            },
+            "description": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "value"
+          ],
+          "properties": {
+            "type": {
+              "const": "graph"
+            },
+            "value": {
+              "$ref": "#/$defs/id"
             },
             "description": {
               "type": "string"
@@ -579,25 +634,6 @@
           }
         }
       ]
-    },
-    "tree_node": {
-      "type": "array",
-      "minItems": 1,
-      "prefixItems": [
-        {
-          "$ref": "#/$defs/type_ref"
-        }
-      ],
-      "items": {
-        "oneOf": [
-          {
-            "$ref": "#/$defs/tree_node"
-          },
-          {
-            "type": "null"
-          }
-        ]
-      }
     },
     "anchor": {
       "type": "object",
@@ -744,7 +780,7 @@
         },
         "driver": {
           "type": "string",
-          "pattern": "^(none|(parent|child)(\\.[A-Za-z_][A-Za-z0-9_]*)?)$"
+          "pattern": "^(none|(parent|child)(\\.[A-Za-z_][A-Za-z0-9_]*)*)$"
         },
         "axis": {
           "$ref": "#/$defs/joint_axis"
@@ -780,7 +816,7 @@
         },
         "driver": {
           "type": "string",
-          "pattern": "^(none|self(\\.[A-Za-z_][A-Za-z0-9_]*)?)$"
+          "pattern": "^(none|self(\\.[A-Za-z_][A-Za-z0-9_]*)*)$"
         },
         "axis": {
           "$ref": "#/$defs/joint_axis"
@@ -1532,19 +1568,43 @@
         "ports": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/$defs/id"
+            "$ref": "#/$defs/name_id"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/frame"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/frame"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_3"
+                }
+              }
+            ]
           }
         },
         "sites": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/$defs/id"
+            "$ref": "#/$defs/name_id"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/site"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/site"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_4"
+                }
+              }
+            ]
           }
         },
         "body": {
@@ -1556,7 +1616,19 @@
             "$ref": "#/$defs/ident"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/drive"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/drive"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_5"
+                }
+              }
+            ]
           }
         },
         "description": {
@@ -1569,7 +1641,9 @@
       "additionalProperties": false,
       "required": [
         "parent",
-        "child"
+        "child",
+        "parent_port",
+        "child_port"
       ],
       "properties": {
         "parent": {
@@ -1645,26 +1719,38 @@
             "$ref": "#/$defs/ident"
           },
           "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "node": {
-                "$ref": "#/$defs/pattern"
-              },
-              "edge": {
-                "$ref": "#/$defs/pattern"
-              }
-            },
             "oneOf": [
               {
-                "required": [
-                  "node"
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "node": {
+                    "$ref": "#/$defs/pattern"
+                  },
+                  "edge": {
+                    "$ref": "#/$defs/pattern"
+                  }
+                },
+                "oneOf": [
+                  {
+                    "required": [
+                      "node"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "edge"
+                    ]
+                  }
                 ]
               },
               {
-                "required": [
-                  "edge"
-                ]
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_6"
+                }
               }
             ]
           }
@@ -1969,7 +2055,19 @@
             "$ref": "#/$defs/ident"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/space_ref"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/space_ref"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_7"
+                }
+              }
+            ]
           }
         },
         "parameters": {
@@ -1978,7 +2076,19 @@
             "$ref": "#/$defs/feature_name"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/parameter"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/parameter"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_8"
+                }
+              }
+            ]
           }
         },
         "materials": {
@@ -1987,7 +2097,19 @@
             "$ref": "#/$defs/type_name"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/material"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/material"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_9"
+                }
+              }
+            ]
           }
         },
         "settings": {
@@ -1999,7 +2121,19 @@
             "$ref": "#/$defs/type_name"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/node_type"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/node_type"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_10"
+                }
+              }
+            ]
           }
         },
         "edge_types": {
@@ -2008,7 +2142,19 @@
             "$ref": "#/$defs/type_name"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/edge_type"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/edge_type"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_11"
+                }
+              }
+            ]
           }
         },
         "hyperedge_types": {
@@ -2017,7 +2163,19 @@
             "$ref": "#/$defs/type_name"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/hyperedge_type"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/hyperedge_type"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_12"
+                }
+              }
+            ]
           }
         },
         "collision": {
@@ -2030,19 +2188,31 @@
                 "$ref": "#/$defs/ident"
               },
               "additionalProperties": {
-                "type": "object",
-                "additionalProperties": false,
-                "required": [
-                  "collides_with"
-                ],
-                "properties": {
-                  "collides_with": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "collides_with"
+                    ],
+                    "properties": {
+                      "collides_with": {
+                        "type": "array",
+                        "items": {
+                          "$ref": "#/$defs/ident"
+                        }
+                      }
+                    }
+                  },
+                  {
                     "type": "array",
+                    "minItems": 1,
+                    "maxItems": 1,
                     "items": {
-                      "$ref": "#/$defs/ident"
+                      "$ref": "#/$defs/named_collection_13"
                     }
                   }
-                }
+                ]
               }
             },
             "exclude": {
@@ -2061,22 +2231,99 @@
         "constraints": {
           "type": "array",
           "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "expr"
-            ],
-            "properties": {
-              "expr": {
-                "type": "string"
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "expr"
+                ],
+                "properties": {
+                  "expr": {
+                    "type": "string"
+                  },
+                  "node_type": {
+                    "$ref": "#/$defs/type_ref"
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
               },
-              "node_type": {
-                "$ref": "#/$defs/type_ref"
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "min"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "max"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "node_count"
+                  },
+                  "types": {
+                    "$ref": "#/$defs/pattern"
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
               },
-              "description": {
-                "type": "string"
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "kind"
+                ],
+                "anyOf": [
+                  {
+                    "required": [
+                      "min"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "max"
+                    ]
+                  }
+                ],
+                "properties": {
+                  "kind": {
+                    "const": "tree_depth"
+                  },
+                  "min": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "max": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "description": {
+                    "type": "string"
+                  }
+                }
               }
-            }
+            ]
           }
         },
         "assets": {
@@ -2087,16 +2334,119 @@
           "additionalProperties": {
             "$ref": "#/$defs/hash"
           }
+        },
+        "default_root": {
+          "$ref": "#/$defs/type_ref"
+        },
+        "extends": {
+          "$ref": "#/$defs/space_ref"
+        },
+        "overrides": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "target"
+            ],
+            "properties": {
+              "target": {
+                "enum": [
+                  "space",
+                  "parameters",
+                  "node_types",
+                  "edge_types",
+                  "hyperedge_types",
+                  "materials",
+                  "imports"
+                ]
+              },
+              "select": {
+                "$ref": "#/$defs/pattern"
+              },
+              "set": {
+                "type": "object"
+              },
+              "remove": {
+                "const": true
+              }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "set"
+                ],
+                "not": {
+                  "required": [
+                    "remove"
+                  ]
+                }
+              },
+              {
+                "required": [
+                  "remove"
+                ],
+                "not": {
+                  "required": [
+                    "set"
+                  ]
+                }
+              }
+            ],
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "target": {
+                      "const": "space"
+                    }
+                  }
+                },
+                "then": {
+                  "required": [
+                    "set"
+                  ],
+                  "not": {
+                    "required": [
+                      "select"
+                    ]
+                  }
+                },
+                "else": {
+                  "required": [
+                    "select"
+                  ]
+                }
+              }
+            ]
+          }
         }
+      },
+      "dependentRequired": {
+        "overrides": [
+          "extends"
+        ]
       }
     },
     "values": {
       "type": "object",
       "propertyNames": {
-        "$ref": "#/$defs/feature_name"
+        "$ref": "#/$defs/feature_ref"
       },
       "additionalProperties": {
-        "$ref": "#/$defs/scalar"
+        "oneOf": [
+          {
+            "$ref": "#/$defs/scalar"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_14"
+            }
+          }
+        ]
       }
     },
     "graph": {
@@ -2121,116 +2471,178 @@
             "$ref": "#/$defs/type_ref"
           },
           "additionalProperties": {
-            "$ref": "#/$defs/values"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/values"
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_15"
+                }
+              }
+            ]
           }
         },
         "nodes": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/$defs/id"
+            "$ref": "#/$defs/name_id"
           },
           "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "type"
-            ],
-            "properties": {
-              "type": {
-                "$ref": "#/$defs/type_ref"
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type"
+                ],
+                "properties": {
+                  "type": {
+                    "$ref": "#/$defs/type_ref"
+                  },
+                  "features": {
+                    "$ref": "#/$defs/values"
+                  },
+                  "merge_rigid": {
+                    "type": "boolean"
+                  }
+                }
               },
-              "features": {
-                "$ref": "#/$defs/values"
-              },
-              "merge_rigid": {
-                "type": "boolean"
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_16"
+                }
               }
-            }
+            ]
           }
         },
         "edges": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/$defs/id"
+            "$ref": "#/$defs/name_id"
           },
           "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "type",
-              "parent",
-              "child"
-            ],
-            "properties": {
-              "type": {
-                "$ref": "#/$defs/type_ref"
-              },
-              "parent": {
-                "$ref": "#/$defs/id"
-              },
-              "child": {
-                "$ref": "#/$defs/id"
-              },
-              "parent_port": {
-                "$ref": "#/$defs/id"
-              },
-              "child_port": {
-                "$ref": "#/$defs/id"
-              },
-              "features": {
-                "$ref": "#/$defs/values"
-              },
-              "initial": {
-                "type": "array",
-                "items": {
-                  "oneOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    },
-                    {
-                      "type": "array",
-                      "items": {
-                        "type": "number"
-                      }
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "parent",
+                  "child",
+                  "parent_port",
+                  "child_port"
+                ],
+                "properties": {
+                  "type": {
+                    "$ref": "#/$defs/type_ref"
+                  },
+                  "parent": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "child": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "parent_port": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "child_port": {
+                    "$ref": "#/$defs/id"
+                  },
+                  "features": {
+                    "$ref": "#/$defs/values"
+                  },
+                  "initial": {
+                    "type": "array",
+                    "items": {
+                      "oneOf": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          }
+                        }
+                      ]
                     }
-                  ]
+                  }
+                }
+              },
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_17"
                 }
               }
-            }
+            ]
           }
         },
         "hyperedges": {
           "type": "object",
           "propertyNames": {
-            "$ref": "#/$defs/id"
+            "$ref": "#/$defs/name_id"
           },
           "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "type",
-              "members"
-            ],
-            "properties": {
-              "type": {
-                "$ref": "#/$defs/type_ref"
-              },
-              "members": {
+            "oneOf": [
+              {
                 "type": "object",
-                "propertyNames": {
-                  "$ref": "#/$defs/ident"
-                },
-                "additionalProperties": {
-                  "$ref": "#/$defs/id"
+                "additionalProperties": false,
+                "required": [
+                  "type",
+                  "members"
+                ],
+                "properties": {
+                  "type": {
+                    "$ref": "#/$defs/type_ref"
+                  },
+                  "members": {
+                    "type": "object",
+                    "propertyNames": {
+                      "$ref": "#/$defs/ident"
+                    },
+                    "additionalProperties": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/$defs/id"
+                        },
+                        {
+                          "type": "array",
+                          "minItems": 1,
+                          "maxItems": 1,
+                          "items": {
+                            "$ref": "#/$defs/named_collection_19"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "features": {
+                    "$ref": "#/$defs/values"
+                  }
                 }
               },
-              "features": {
-                "$ref": "#/$defs/values"
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "$ref": "#/$defs/named_collection_18"
+                }
               }
-            }
+            ]
           }
         }
       }
@@ -2542,6 +2954,570 @@
         "merge_rigid_default": {
           "type": "boolean"
         }
+      }
+    },
+    "name_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$"
+    },
+    "feature_ref": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+    },
+    "named_collection_0": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name_id"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/graph"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_0"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_1": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ident"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/anchor"
+              }
+            ]
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_1"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_2": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/feature_name"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/feature"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_2"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_3": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name_id"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/frame"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_3"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_4": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name_id"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/site"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_4"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_5": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ident"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/drive"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_5"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_6": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ident"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "node": {
+                "$ref": "#/$defs/pattern"
+              },
+              "edge": {
+                "$ref": "#/$defs/pattern"
+              }
+            },
+            "oneOf": [
+              {
+                "required": [
+                  "node"
+                ]
+              },
+              {
+                "required": [
+                  "edge"
+                ]
+              }
+            ]
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_6"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_7": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ident"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/space_ref"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_7"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_8": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/feature_name"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/parameter"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_8"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_9": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/type_name"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/material"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_9"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_10": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/type_name"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/node_type"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_10"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_11": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/type_name"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/edge_type"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_11"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_12": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/type_name"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/hyperedge_type"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_12"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_13": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ident"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "collides_with"
+            ],
+            "properties": {
+              "collides_with": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ident"
+                }
+              }
+            }
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_13"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_14": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/feature_ref"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/scalar"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_14"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_15": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/type_ref"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/values"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_15"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_16": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name_id"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type"
+            ],
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/type_ref"
+              },
+              "features": {
+                "$ref": "#/$defs/values"
+              },
+              "merge_rigid": {
+                "type": "boolean"
+              }
+            }
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_16"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_17": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name_id"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "parent",
+              "child",
+              "parent_port",
+              "child_port"
+            ],
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/type_ref"
+              },
+              "parent": {
+                "$ref": "#/$defs/id"
+              },
+              "child": {
+                "$ref": "#/$defs/id"
+              },
+              "parent_port": {
+                "$ref": "#/$defs/id"
+              },
+              "child_port": {
+                "$ref": "#/$defs/id"
+              },
+              "features": {
+                "$ref": "#/$defs/values"
+              },
+              "initial": {
+                "type": "array",
+                "items": {
+                  "oneOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    },
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "number"
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_17"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_18": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/name_id"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "type",
+              "members"
+            ],
+            "properties": {
+              "type": {
+                "$ref": "#/$defs/type_ref"
+              },
+              "members": {
+                "type": "object",
+                "propertyNames": {
+                  "$ref": "#/$defs/ident"
+                },
+                "additionalProperties": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/$defs/id"
+                    },
+                    {
+                      "type": "array",
+                      "minItems": 1,
+                      "maxItems": 1,
+                      "items": {
+                        "$ref": "#/$defs/named_collection_19"
+                      }
+                    }
+                  ]
+                }
+              },
+              "features": {
+                "$ref": "#/$defs/values"
+              }
+            }
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_18"
+            }
+          }
+        ]
+      }
+    },
+    "named_collection_19": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/ident"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/id"
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 1,
+            "items": {
+              "$ref": "#/$defs/named_collection_19"
+            }
+          }
+        ]
       }
     }
   }

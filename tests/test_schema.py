@@ -47,8 +47,13 @@ BAD = {
     "coupling with coef": (GRIPPER, lambda d: d["space"]["hyperedge_types"]["curl"]["joints"][0].__setitem__("coef", 1)),
     "rigid and deformable": (GRIPPER, lambda d: d["space"]["node_types"]["Pad"]["body"].__setitem__("collision", [])),
     "wrong version": (WALKER, lambda d: d.__setitem__("cdrf", "1.0")),
+    "previous format version": (WALKER, lambda d: d.__setitem__("cdrf", "2.0")),
     "asset outside dir": (WALKER, lambda d: d["space"].__setitem__("assets", {"../x.stl": "sha256:" + "0" * 64})),
     "edge without child": (WALKER, lambda d: d["graphs"]["walker"]["edges"]["e0"].pop("child")),
+    "edge without parent port": (WALKER, lambda d: d["graphs"]["walker"]["edges"]["e0"].pop("parent_port")),
+    "edge without child port": (WALKER, lambda d: d["graphs"]["walker"]["edges"]["e0"].pop("child_port")),
+    "edge type without parent selector": (WALKER, lambda d: d["space"]["edge_types"]["torso_knee"].pop("parent_port")),
+    "edge type without child selector": (WALKER, lambda d: d["space"]["edge_types"]["torso_knee"].pop("child_port")),
     "graph without space ref": (WALKER, lambda d: d["graphs"]["walker"].pop("space")),
 }
 

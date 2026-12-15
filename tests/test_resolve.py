@@ -22,16 +22,16 @@ ARM = {"name": "t/arm", "node_types": {
             "features": {"anchor": {"type": "anchor", "default": "slide", "values": {
                 "slide": {"frame": {"rpy": [0, 0, 1.2]}, "joints": [{"type": "prismatic", "driver": "self",
                                                                        "limit": [-1, 1]}]}}}}}},
-    "edge_types": {"by_child": {"parent": "Arm", "child": "Arm", "mate": {"rpy": [0, 0.4, 0]},
+    "edge_types": {"by_child": {"parent_port": "out", "child_port": "in", "parent": "Arm", "child": "Arm", "mate": {"rpy": [0, 0.4, 0]},
                                 "joints": [{"type": "revolute", "driver": "child"}]},
-                   "by_parent": {"parent": "Arm", "child": "Arm", "mate": {"rpy": [0, 0.4, 0]},
+                   "by_parent": {"parent_port": "out", "child_port": "in", "parent": "Arm", "child": "Arm", "mate": {"rpy": [0, 0.4, 0]},
                                  "joints": [{"type": "revolute", "driver": "parent"}]}}}
 
 
 @pytest.mark.parametrize("driver", ["child", "parent"])
 def test_drive_axis_is_mapped_into_the_joint_frame(driver):
     g = {"nodes": {"a": {"type": "Arm"}, "b": {"type": "Arm", "features": {"anchor": "slide"}}},
-         "edges": {"e": {"type": f"by_{driver}", "parent": "a", "child": "b"}}}
+         "edges": {"e": {"parent_port": "out", "child_port": "in", "type": f"by_{driver}", "parent": "a", "child": "b"}}}
     r = cdrf.resolve(make(ARM, g))
     e, a, b = r.edges["e"], r.nodes["a"], r.nodes["b"]
     axis = e.joints[0].axis  # in the parent port frame
@@ -136,10 +136,10 @@ def test_collision_groups(gripper):
 
 def test_user_and_simulator_features(walker):
     walker["space"]["node_types"]["Knee"]["features"].update(
-        part_no={"type": "string", "value": "K-12"}, **{"vsim:rest_offset": {"type": "real", "value": 0.001}})
-    walker["graphs"]["walker"]["space"]["hash"] = cdrf.space_hash(cdrf.read({"cdrf": "2.0", "space": walker["space"]}).space)
+        part_no={"type": "string", "value": "K-12"}, **{"vsim.rest_offset": {"type": "real", "value": 0.001}})
+    walker["graphs"]["walker"]["space"]["hash"] = cdrf.space_hash(cdrf.read({"cdrf": "3.0", "space": walker["space"]}).space)
     n = cdrf.resolve(cdrf.read(walker)).nodes["l0"]
-    assert n.user == {"part_no": "K-12"} and n.features["vsim:rest_offset"] == 0.001
+    assert n.user == {"part_no": "K-12"} and n.features["vsim.rest_offset"] == 0.001
     assert "length" in n.features and "length" not in n.user
 
 
@@ -190,7 +190,7 @@ def test_format_only_elements_resolve():
 
 def test_imports_qualify_names_and_read_their_own_parameters():
     r = cdrf.resolve(cdrf.read(FIXTURES / "import" / "hand.cdrf"))
-    assert r.nodes["p"].type == "palm:Palm" and r.parameters["palm:tip"] == "flat"
+    assert r.nodes["p"].type == "palm.Palm" and r.parameters["palm.tip"] == "flat"
     assert math.isclose(r.nodes["p"].ports["f0"].p[0], 0.04 * 1.2)  # the palm's own `s`, shared in the graph
     assert math.isclose(r.edges["e1"].mate.p[0], 0.012)
     assert frozenset(("p", "i")) in r.collision.excluded
@@ -215,6 +215,6 @@ def test_a_bad_root_is_refused(root, match):
 
 def test_root_false_keeps_the_hash():
     from cdrf_testutil import arm_space
-    plain = cdrf.read({"cdrf": "2.0", "space": arm_space()}).space
-    flagged = cdrf.read({"cdrf": "2.0", "space": arm_space(root=False)}).space
+    plain = cdrf.read({"cdrf": "3.0", "space": arm_space()}).space
+    flagged = cdrf.read({"cdrf": "3.0", "space": arm_space(root=False)}).space
     assert cdrf.space_hash(plain) == cdrf.space_hash(flagged)

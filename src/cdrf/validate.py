@@ -5,9 +5,9 @@ import itertools
 from pathlib import Path
 from typing import Iterable, Optional
 
-from .files import Problem, ValidationError, pointer
+from .files import Problem, ValidationError, pointer, source_problems
 from .model import CDRF, Edge
-from .resolve import (Report, Resolver, _Ev, _port_matches, _resolve_many, domain_problem, feature_values, params_scope,
+from .resolve import (Report, Resolver, _Ev, _port_matches, _resolve_many, _tree_depth, domain_problem, feature_values, graph_root, params_scope,
                       sha256_file)
 from .space import Registry, load
 
@@ -17,12 +17,25 @@ _COMBOS = 256  # pattern combinations evaluated per edge type at defaults
 def _feature_problems(reg: Registry, rep: Report) -> None:
     for ctx in reg.ctxs:
         s = ctx.space
-        visible = {l for q in [*reg.parameters, *reg.groups, *reg.trees] if (l := ctx.local(q)) is not None}
+        visible = {l for q in reg.parameters if (l := ctx.local(q)) is not None}
         for name, f in (s.parameters or {}).items():
-            if f.type not in ("group", "tree") and (m := domain_problem(f, f.value if f.fixed else f.default)):
+            if f.type not in ("group", "node_type", "graph") and (m := domain_problem(f, f.value if f.fixed else f.default)):
                 rep.add(ctx.where + pointer("parameters", name), m)
         for kind in ("node_types", "edge_types", "hyperedge_types"):
             for tname, t in (getattr(s, kind) or {}).items():
+                role_names = {}
+                roles = {"parent": (t.parent, "node"), "child": (t.child, "node")} if kind == "edge_types" else {
+                    role: (member.node if member.node is not None else member.edge,
+                           "node" if member.node is not None else "edge")
+                    for role, member in t.members.items()} if kind == "hyperedge_types" else {}
+                for role, (pattern, target_kind) in roles.items():
+                    table = reg.node_types if target_kind == "node" else reg.edge_types
+                    for target in reg.quiet_match(ctx, pattern, target_kind):
+                        for feature in table[target][0].features or {}:
+                            role_names.setdefault(f"{role}.{feature}", set()).add(role)
+                for name, owners in role_names.items():
+                    if name in visible or name in (t.features or {}) or len(owners) > 1:
+                        rep.add(ctx.where + pointer(kind, tname), f"ambiguous expression name {name!r}")
                 for name, f in (t.features or {}).items():
                     w = ctx.where + pointer(kind, tname, "features", name)
                     if name in visible:
@@ -37,22 +50,31 @@ def _asset_problems(reg: Registry, rep: Report) -> None:
     for ctx in reg.ctxs:
         for path, h in (ctx.space.assets or {}).items():
             w = ctx.where + pointer("assets", path)
-            if ctx.base is None:
+            base = ctx.asset_base(path)
+            if base is None:
                 continue  # read from text: nothing to check against
-            p = Path(ctx.base) / path
+            p = Path(base) / path
             if not p.is_file():
                 rep.add(w, f"asset {path!r} not found")
             elif "sha256:" + sha256_file(p) != h:
                 rep.add(w, f"asset {path!r} has a different sha256")
 
 
-def space_problems(reg: Registry) -> list[Problem]:
+def space_problems(reg: Registry, graphs=None) -> list[Problem]:
     """Every problem with a loaded space (SPEC §10.1, last paragraph). Expressions are evaluated at defaults:
     unknown names and type mismatches count, arithmetic failures don't."""
     rep = Report(space_mode=True)
     rep.problems.extend(reg.problems)
     _asset_problems(reg, rep)
     _feature_problems(reg, rep)
+    for ctx in reg.ctxs:
+        default_root = ctx.space.default_root
+        if default_root is not None:
+            entry = reg.node_types.get(ctx.q(default_root))
+            if entry is None:
+                rep.add(ctx.where + "/default_root", f"no node type {default_root!r}")
+            elif not entry[0].root:
+                rep.add(ctx.where + "/default_root", f"node type {default_root!r} does not have root: true")
     params = {q: f.value if f.fixed else f.default for q, (f, _) in reg.parameters.items()}
     R = Resolver(reg, params, rep)
     for q in reg.materials:
@@ -62,16 +84,12 @@ def space_problems(reg: Registry) -> list[Problem]:
         if not any(reg.quiet_match(ctx, g.value, k) for k in ("node", "edge", "hyperedge")):
             rep.add(ctx.where + pointer("parameters", ctx.local(q)), f"group {ctx.local(q)!r} matches nothing")
 
-    def tree_names(node):
-        yield node[0]
-        for child in node[1:]:
-            if child is not None:
-                yield from tree_names(child)
-
-    for q, (t, ctx) in reg.trees.items():
-        for name in sorted(set(tree_names(t.value))):
-            if ctx.q(name) not in reg.node_types:
-                rep.add(ctx.where + pointer("parameters", ctx.local(q)), f"tree {ctx.local(q)!r}: no node type {name!r}")
+    for q, (ref, ctx) in reg.references.items():
+        available = reg.node_types if ref.type == "node_type" else (graphs if ctx is reg.root else ctx.graphs) or {}
+        target = ctx.q(ref.value) if ref.type == "node_type" else ref.value
+        if target not in available:
+            kind = "node type" if ref.type == "node_type" else "graph in the containing document"
+            rep.add(ctx.where + pointer("parameters", ctx.local(q), "value"), f"no {kind} {ref.value!r}")
 
     defaults: dict = {}
 
@@ -98,12 +116,12 @@ def space_problems(reg: Registry) -> list[Problem]:
         w = ctx.where + pointer("edge_types", ctx.local(q))
         parents = sorted(reg.match(ctx, et.parent, "node", w + "/parent"))
         children = sorted(reg.match(ctx, et.child, "node", w + "/child"))
-        pports = {p: [x for x in fake(p).ports if _port_matches(et.parent_port, x, "out")] for p in parents}
-        cports = {c: [x for x in fake(c).ports if _port_matches(et.child_port, x, "in")] for c in children}
+        pports = {p: [x for x in fake(p).ports if _port_matches(et.parent_port, x)] for p in parents}
+        cports = {c: [x for x in fake(c).ports if _port_matches(et.child_port, x)] for c in children}
         if parents and not any(pports.values()):
-            rep.add(w + "/parent_port", f"no parent type has a port matching {et.parent_port or 'out'!r}")
+            rep.add(w + "/parent_port", f"no parent type has a port matching {et.parent_port!r}")
         if children and not any(cports.values()):
-            rep.add(w + "/child_port", f"no child type has a port matching {et.child_port or 'in'!r}")
+            rep.add(w + "/child_port", f"no child type has a port matching {et.child_port!r}")
         feats = feature_values(et.features, None, None, None, "")
         combos = [(p, c) for p, c in itertools.product(parents, children) if pports[p] and cports[c]]
         for p, c in combos[:_COMBOS]:
@@ -148,6 +166,12 @@ def space_problems(reg: Registry) -> list[Problem]:
         rep.problems.extend(p for p in reg.problems if p not in rep.problems)
         for i, c in enumerate(ctx.space.constraints or []):
             cw = ctx.where + pointer("constraints", i)
+            if c.kind in ("node_count", "tree_depth"):
+                if c.types is not None:
+                    reg.match(ctx, c.types, "node", cw + "/types")
+                if c.min is not None and c.max is not None and c.min > c.max:
+                    rep.add(cw, "minimum structural bound exceeds maximum")
+                continue
             scope = {l: v for x, v in params.items() if (l := ctx.local(x)) is not None}
             if c.node_type is not None:
                 q = ctx.q(c.node_type)
@@ -156,6 +180,7 @@ def space_problems(reg: Registry) -> list[Problem]:
                     continue
                 scope.update(fake(q).features)
             _Ev(scope, rep, cw).bare(c.expr, ("expr",))
+        rep.problems.extend(p for p in reg.problems if p not in rep.problems)
     return rep.problems
 
 
@@ -170,18 +195,60 @@ def validate(doc: CDRF, search: Iterable = (), names: Optional[Iterable[str]] = 
       search that has checked its space once and checks many candidate graphs.
     """
     if not full:
-        return graph_structure_problems(doc, names, search) if doc.graphs else []
+        return source_problems(doc, graph_structure_problems(doc, names, search)) if doc.graphs else []
     probs = []
     if doc.space is not None:
-        probs = space_problems(load(doc.space, doc.base, search))
+        probs = space_problems(load(doc.space, doc.base, search), doc.graphs)
         if probs:
-            return probs
+            return source_problems(doc, probs)
     if doc.graphs:
         _, probs = _resolve_many(doc, names, search, check_space=doc.space is None)
-    return probs
+    return source_problems(doc, probs)
 
 
 _JOINS: dict[int, tuple] = {}  # id(registry) → (registry, {join: its problems})
+
+
+def structural_constraint_problems(reg: Registry, graph, where: str, label: str = "") -> list[Problem]:
+    """Node counts and attachment-tree depth without resolving geometry or numeric expressions."""
+    active = [(ctx, index, c) for ctx in reg.ctxs for index, c in enumerate(ctx.space.constraints or [])
+              if c.kind in ("node_count", "tree_depth")]
+    if not active:
+        return []
+    out = []
+    root, root_error = graph_root(graph, reg)
+    nodes = graph.nodes or {}
+    if root is None and any(c.kind == "tree_depth" for _, _, c in active):
+        for nid, node in nodes.items():
+            entry = reg.node_types.get(node.type)
+            feature = ((entry[0].features or {}).get("anchor") if entry is not None else None)
+            if feature is None:
+                continue
+            given = (graph.shared or {}).get(node.type, {}) if feature.shared else node.features or {}
+            selected = feature.value if feature.fixed else given.get("anchor", feature.default)
+            if (feature.values or {}).get(selected) is not None:
+                root = nid
+                break
+        root = root if root is not None else next(iter(nodes), None)
+    for ctx, index, constraint in active:
+        origin = ctx.where + pointer("constraints", index)
+        if constraint.kind == "tree_depth":
+            if root_error:
+                continue
+            value, error = _tree_depth(graph, root)
+            if error:
+                out.append(Problem(where, label + error + f" ({origin})"))
+                continue
+            kind = "tree depth"
+        else:
+            selected = reg.quiet_match(ctx, constraint.types, "node") if constraint.types is not None else None
+            value = sum(selected is None or node.type in selected for node in nodes.values())
+            kind = "node count"
+        if ((constraint.min is not None and value < constraint.min) or
+                (constraint.max is not None and value > constraint.max)):
+            lo, hi = constraint.min or 0, constraint.max if constraint.max is not None else "unbounded"
+            out.append(Problem(where, f"{label}{kind} {value} is outside [{lo}, {hi}] ({origin})"))
+    return out
 
 
 def _join_problems(reg: Registry, et_name: str, pt: str, pp: str, ct: str, cp: str) -> list:
@@ -191,8 +258,8 @@ def _join_problems(reg: Registry, et_name: str, pt: str, pp: str, ct: str, cp: s
     for end, t, pat in (("parent", pt, et.parent), ("child", ct, et.child)):
         if t not in reg.quiet_match(ctx, pat, "node"):
             out.append((f"/{end}", f"edge type {et_name} doesn't take {end} type {t}"))
-    for end, port, pat, dflt in (("parent", pp, et.parent_port, "out"), ("child", cp, et.child_port, "in")):
-        if not _port_matches(pat, port, dflt):
+    for end, port, pat in (("parent", pp, et.parent_port), ("child", cp, et.child_port)):
+        if not _port_matches(pat, port):
             out.append((f"/{end}_port", f"edge type {et_name} doesn't take {end} port {port!r}"))
     return out
 
@@ -200,7 +267,7 @@ def _join_problems(reg: Registry, et_name: str, pt: str, pp: str, ct: str, cp: s
 def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> list[Problem]:
     """The structural rules of SPEC §10.1 for `doc`'s graphs `names` (default all), without resolving them: their
     space ref (1), types (2), edge ends, ports, patterns and `where` (4), one edge per port (5), hyperedge members
-    and roles (6, members only) and the root (9). No value domains, expressions, bodies or constraints: a graph
+    and roles (6, members only), the root (9), and structural constraints. No value domains, numeric expressions, bodies or expression constraints: a graph
     that passes may still fail `validate`. Assumes the space itself is valid.
 
     A `where` whose scope holds an expression (a derived feature) is left to `validate`.
@@ -297,11 +364,10 @@ def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> li
                 t = pool[mid].type
                 if t not in reg.quiet_match(ctx, m.node if kind == "node" else m.edge, kind):
                     add(w + f"/members/{role}", f"role {role} doesn't take {kind} type {t}")
-        if g.root is not None:
-            if g.root not in nodes:
-                add("/root", f"no node {g.root!r}")
-            elif g.root in types and not types[g.root].root:
-                add("/root", f"node {g.root!r} ({nodes[g.root].type}) is not of a root type")
+        _, error = graph_root(g, reg)
+        if error:
+            add("/root", error)
+        probs.extend(structural_constraint_problems(reg, g, gw, lab))
     return probs
 
 

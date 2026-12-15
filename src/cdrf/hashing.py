@@ -54,7 +54,7 @@ def _features(fs):
 def canonical(space: Space) -> dict:
     """The canonical form of `space`: every `description` and import `path` removed, every SPEC §13 default written
     out."""
-    s = copy.deepcopy(encode(space))
+    s = copy.deepcopy(encode(space, namespaces=False))
     for ref in (s.get("imports") or {}).values():
         ref.pop("path", None)  # where an import lives is not what it is
     _features(s.get("parameters"))
@@ -86,8 +86,6 @@ def canonical(space: Space) -> dict:
     for et in (s.get("edge_types") or {}).values():
         et.pop("description", None)
         _features(et.get("features"))
-        et.setdefault("parent_port", "out")
-        et.setdefault("child_port", "in")
         et["mate"] = _frame(et.get("mate"))
         et.setdefault("joints", [])
         for j in et["joints"]:

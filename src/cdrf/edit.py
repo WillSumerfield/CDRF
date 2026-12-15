@@ -163,8 +163,8 @@ def edge_type(reg, parent: str, parent_port: str, child: str, child_port: str) -
     memo, key = hit[1], (parent, parent_port, child, child_port)
     if key not in memo:
         memo[key] = next((q for q, (et, ctx) in reg.edge_types.items()
-                          if _port_matches(et.parent_port, parent_port, "out")
-                          and _port_matches(et.child_port, child_port, "in")
+                          if _port_matches(et.parent_port, parent_port)
+                          and _port_matches(et.child_port, child_port)
                           and parent in reg.quiet_match(ctx, et.parent, "node")
                           and child in reg.quiet_match(ctx, et.child, "node")), None)
     return memo[key]
@@ -202,7 +202,7 @@ class GraphBuilder:
             self.root = id
         return id
 
-    def edge(self, parent: str, child: str, parent_port: str = "out", child_port: str = "in",
+    def edge(self, parent: str, child: str, parent_port: str, child_port: str,
              type: Optional[str] = None, features: Optional[dict] = None, initial: Optional[list] = None,
              id: Optional[str] = None) -> str:
         """Join node `parent` at `parent_port` to node `child` at `child_port`; returns the edge's id.
@@ -220,8 +220,7 @@ class GraphBuilder:
             type = edge_type(self.reg, pt, parent_port, ct, child_port)
             if type is None:
                 raise ValidationError([f"no edge type joins {pt}.{parent_port} to {ct}.{child_port}"])
-        self.edges[id] = Edge(type, parent, child, None if parent_port == "out" else parent_port,
-                              None if child_port == "in" else child_port, features or None, initial)
+        self.edges[id] = Edge(type, parent, child, parent_port, child_port, features or None, initial)
         return id
 
     def hyperedge(self, id: str, type: str, members: dict, features: Optional[dict] = None) -> str:

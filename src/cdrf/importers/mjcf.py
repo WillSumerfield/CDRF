@@ -261,8 +261,8 @@ def read_mjcf(source: Union[str, Path, "mujoco.MjSpec"], name: Optional[str] = N
                 jt = _joint(m, j, jname, actuated, rep)
                 if jt is not None:
                     joints.append(jt)
-            edge_types[n] = {"parent": bname[p], "parent_port": f"c_{n}", "child": n, "joints": joints}
-            edges[n] = {"type": n, "parent": bname[p], "child": n, "parent_port": f"c_{n}"}
+            edge_types[n] = {"child_port": "in", "parent": bname[p], "parent_port": f"c_{n}", "child": n, "joints": joints}
+            edges[n] = {"child_port": "in", "type": n, "parent": bname[p], "child": n, "parent_port": f"c_{n}"}
 
     # --- what the file holds beyond the robot ---------------------------------------------------------
     for what, count in (("tendons", m.ntendon), ("equality constraints", m.neq), ("keyframes", m.nkey)):

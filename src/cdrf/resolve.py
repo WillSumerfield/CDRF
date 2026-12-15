@@ -21,7 +21,7 @@ import numpy as np
 
 from . import expr as X
 from . import inertia as M
-from .files import Problem, ValidationError, pointer
+from .files import Problem, ValidationError, pointer, source_problems
 from .frames import I3, Mat, Tf, Vec, matmul, mat_vec, quat_matrix, rpy_matrix, transpose
 from .model import (Body, CollisionShape, CDRF, Drive, Edge, EdgeType, Feature, Frame, Graph, HyperedgeType,
                     Joint, Material, NodeType, Site, VisualShape)
@@ -873,7 +873,7 @@ def feature_values(decl: Optional[dict], given: Optional[dict], shared: Optional
 
 
 def params_scope(ctx: Ctx, params: dict) -> dict:
-    """Parameter values as `ctx` reads them (`name`, `alias:name`)."""
+    """Parameter values as `ctx` reads them (`name`, `alias.name`)."""
     return {l: v for q, v in params.items() if (l := ctx.local(q)) is not None}
 
 
@@ -1171,7 +1171,12 @@ class Resolver:
                 fp = S * np.asarray(frame.p, float)
             dims = {"path": p, "convex": g.convex or "hull", "scale": mscale, "unscaled": frame}
             frame = Tf(frame.R, fp)
-        r = RShape(kind, dims, frame, base=ctx.base)
+        shape_base = ctx.base
+        if kind == "mesh":
+            shape_base = _uniform([ctx.asset_base(_row(dims["path"], i)) for i in range(ev.n)])
+        elif not collision and s.texture is not None:
+            shape_base = ctx.asset_base(s.texture)
+        r = RShape(kind, dims, frame, base=shape_base)
         if collision:
             mat = None
             if s.material is not None:
@@ -1207,16 +1212,20 @@ class Resolver:
     def _mesh_mass(self, ev: _Ev, s: RShape, scale, path):
         """A mesh shape's mass, Python or per row (each distinct row computed once)."""
         n = ev.n
-        if not _any_rowwise(s.dims["path"], s.dims["unscaled"].R, s.dims["unscaled"].p, scale, s.density):
+        if not _any_rowwise(s.base, s.dims["path"], s.dims["unscaled"].R, s.dims["unscaled"].p, scale, s.density):
             return M.mesh(s.base / s.dims["path"], s.dims["convex"], s.dims["unscaled"], scale, s.density)
         m, com, I = np.zeros(n), np.zeros((n, 3)), np.zeros((n, 3, 3))
         seen: dict = {}
         for i in range(n):
             p, fr, sc, d = _row(s.dims["path"], i), _row(s.dims["unscaled"], i), _row(scale, i), _row(s.density, i)
-            key = (p, repr(fr.R), fr.p, sc, d)
+            base = _row(s.base, i)
+            if base is None:
+                ev.fail(path, "mesh mass needs the file's directory (read it from a path)", rows=[i])
+                continue
+            key = (base, p, repr(fr.R), fr.p, sc, d)
             if key not in seen:
                 try:
-                    seen[key] = M.mesh(s.base / p, s.dims["convex"], fr, sc, d) if d else None
+                    seen[key] = M.mesh(base / p, s.dims["convex"], fr, sc, d) if d else None
                 except (ValueError, OSError) as e:
                     ev.fail(path, str(e), rows=[i])
                     seen[key] = None
@@ -1435,10 +1444,17 @@ class Resolver:
         h = RHyperedge(_uniform(ids), qual, ht.kind, {}, {}, {})
 
         def site(ref: str, path):
-            role, _, sid = ref.partition(".")
-            if role not in ht.members or ht.members[role].node is None:
-                ev.fail(path, f"{ref!r}: {role!r} is not a node role")
+            candidates = [(role, ref[len(role) + 1:]) for role, member in ht.members.items()
+                          if member.node is not None and ref.startswith(role + ".")]
+            matches = [(role, sid) for role, sid in candidates
+                       if roles.get(role) is not None and sid in roles[role].sites]
+            if len(matches) > 1:
+                ev.fail(path, f"{ref!r}: ambiguous role and site path")
                 return None
+            if not candidates:
+                ev.fail(path, f"{ref!r}: no matching node role")
+                return None
+            role, sid = matches[0] if matches else max(candidates, key=lambda item: len(item[0]))
             n = roles.get(role)
             if n is not None and sid not in n.sites:
                 ev.fail(path, f"{ref!r}: node type {n.type} has no site {sid!r}")
@@ -1459,7 +1475,7 @@ class Resolver:
             ref = step.site or step.wrap
             got = site(ref, ("route", k))
             if got is not None and step.wrap is not None:
-                n = roles.get(ref.partition(".")[0])
+                n = roles.get(ref[:-(len(got[1]) + 1)])
                 if n is not None and got[1] in n.sites and n.sites[got[1]].wrap is None:
                     ev.fail(("route", k), f"{ref!r} has no wrap surface")
             if step.wrap is not None and not (0 < k < len(ht.route) - 1 and ht.route[k - 1].site
@@ -1534,10 +1550,55 @@ def _check_couplings(hyper: dict[str, RHyperedge], rep: Report, label: str = "",
         rep.add(gw + pointer("hyperedges", ids[0]), f"{label}couplings {', '.join(map(repr, ids))} form a loop")
 
 
-def _port_matches(pattern: Optional[str], port: str, default: str) -> bool:
+def _port_matches(pattern: str, port: str) -> bool:
     import re
-    p = pattern or default
+    p = pattern
     return bool(re.fullmatch(p[3:], port)) if p.startswith("re:") else p == port
+
+
+def graph_root(graph: Graph, reg: Registry) -> tuple[Optional[str], Optional[str]]:
+    """The selected root and any failure, without creating nodes or changing the graph."""
+    nodes = graph.nodes or {}
+    root = graph.root
+    if root is None and reg.root.space.default_root is not None:
+        default = reg.root.space.default_root
+        matches = [nid for nid, node in nodes.items() if node.type == default]
+        if len(matches) != 1:
+            return None, (f"default root type {default!r} matches {len(matches)} nodes; "
+                          "specify graph.root explicitly")
+        root = matches[0]
+    if root is not None:
+        if root not in nodes:
+            return root, f"no node {root!r}"
+        entry = reg.node_types.get(nodes[root].type)
+        if entry is not None and not entry[0].root:
+            return root, f"node {root!r} ({nodes[root].type}) is not of a root type"
+    return root, None
+
+
+def _tree_depth(graph: Graph, root: Optional[str]) -> tuple[Optional[int], Optional[str]]:
+    nodes = graph.nodes or {}
+    if not nodes or root not in nodes:
+        return None, "tree depth requires a nonempty graph with a selected root"
+    edges = graph.edges or {}
+    if len(edges) != len(nodes) - 1:
+        return None, "tree depth requires one connected, acyclic attachment graph"
+    adjacent = {nid: [] for nid in nodes}
+    for edge in edges.values():
+        if edge.parent not in adjacent or edge.child not in adjacent:
+            return None, "tree depth cannot be measured with missing attachment nodes"
+        adjacent[edge.parent].append(edge.child)
+        adjacent[edge.child].append(edge.parent)
+    seen, layer, depth = {root}, [root], 0
+    while layer:
+        next_layer = [n for p in layer for n in adjacent[p] if n not in seen]
+        seen.update(next_layer)
+        if next_layer:
+            depth += 1
+        layer = next_layer
+    if len(seen) != len(nodes):
+        return None, "tree depth requires one connected, acyclic attachment graph"
+    return depth, None
 
 
 def _graph_space(doc: CDRF, g: Graph, gw: str, search) -> tuple[Optional[CDRF], list[Problem]]:
@@ -1637,7 +1698,7 @@ def _chunks(rows: dict, single: bool):
 def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iterable = (),
                   check_space: bool = True) -> tuple[Optional[ResolvedBatch], list]:
     from .hashing import space_hash
-    from .validate import space_problems
+    from .validate import space_problems, structural_constraint_problems
     names = graph_names(doc, names)
     G = len(names)
     graphs: list[Graph] = [doc.graphs[n] for n in names]
@@ -1657,7 +1718,7 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
             return None, probs + [Problem(gw[i] + "/space", f"{glabels[i]}a batch resolves graphs of one space")]
     reg = load(sdoc.space, sdoc.base, search)
     if check_space:
-        sp = space_problems(reg)
+        sp = space_problems(reg, sdoc.graphs)
         if sp:
             return None, probs + sp
     rep = Report()
@@ -1672,8 +1733,9 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
             params[q] = f.value if f.fixed else (graph.parameters or {}).get(q, f.default)
         for q, v in (graph.parameters or {}).items():
             w = gw[g] + pointer("parameters", q)
-            if q in reg.groups or q in reg.trees:
-                rep.add(w, f"{lab}{q!r} is a {'group' if q in reg.groups else 'tree'}, not a value")
+            if q in reg.groups or q in reg.references:
+                kind = "group" if q in reg.groups else reg.references[q][0].type + " reference"
+                rep.add(w, f"{lab}{q!r} is a {kind}, not a value")
             elif q not in reg.parameters:
                 rep.add(w, f"{lab}no parameter {q!r}")
             elif reg.parameters[q][0].fixed:
@@ -1720,14 +1782,12 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
     node_order = [{nid: where[g][nid] for nid in (graph.nodes or {}) if nid in where[g]}
                   for g, graph in enumerate(graphs)]
 
+    roots = []
     for g, graph in enumerate(graphs):
-        if graph.root is not None:
-            w = gw[g] + pointer("root")
-            if graph.root not in (graph.nodes or {}):
-                rep.add(w, f"{glabels[g]}no node {graph.root!r}")
-            elif graph.root in where[g] and not reg.node_types[where[g][graph.root][0].type][0].root:
-                rep.add(w, f"{glabels[g]}node {graph.root!r} ({where[g][graph.root][0].type}) is not of a root "
-                           f"type")
+        root, error = graph_root(graph, reg)
+        roots.append(root)
+        if error:
+            rep.add(gw[g] + pointer("root"), glabels[g] + error)
 
     # edges, grouped by type, end types and ports
     erows: dict[tuple, list] = {}
@@ -1762,10 +1822,10 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
             if ct not in reg.quiet_match(ctx, et.child, "node"):
                 rep.add(w + "/child", f"{lab}edge type {e.type} doesn't take child type {ct}")
                 ok = False
-            if not _port_matches(et.parent_port, e.ports[0], "out"):
+            if not _port_matches(et.parent_port, e.ports[0]):
                 rep.add(w + "/parent_port", f"{lab}edge type {e.type} doesn't take parent port {e.ports[0]!r}")
                 ok = False
-            if not _port_matches(et.child_port, e.ports[1], "in"):
+            if not _port_matches(et.child_port, e.ports[1]):
                 rep.add(w + "/child_port", f"{lab}edge type {e.type} doesn't take child port {e.ports[1]!r}")
                 ok = False
             feats = feature_values(et.features, e.features, shared.get(e.type), rep, w + "/features", lab)
@@ -1876,6 +1936,8 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
     for ctx in reg.ctxs:
         for i, c in enumerate(ctx.space.constraints or []):
             cw = ctx.where + pointer("constraints", i)
+            if c.kind in ("node_count", "tree_depth"):
+                continue
             if c.node_type is None:
                 false = _Ev(R.scope(ctx, np.arange(G)), rep, cw, glabels, G).bare(c.expr, ("expr",))
                 for g in np.flatnonzero(false):
@@ -1888,6 +1950,10 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
                 for r in np.flatnonzero(false):
                     rep.add(gw[grp.gidx[r]] + pointer("nodes", grp.ids[r]),
                             f"{glabels[grp.gidx[r]]}constraint {c.expr!r} is false")
+
+    for g, graph in enumerate(graphs):
+        for problem in structural_constraint_problems(reg, graph, gw[g], glabels[g]):
+            rep.add(problem.pointer, problem.message)
 
     # collision
     groups = {q: frozenset("world" if x == "world" else "default" if x == "default" else ctx.q(x)
@@ -1912,7 +1978,7 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
         return None, rep.problems
     materials = {q: R.material(q) for q in reg.materials}
     return ResolvedBatch((reg.root.space.name, reg.hash), plist, materials, node_groups, edge_groups, hyper_groups,
-                         list(zip(node_order, edge_order, hyper_order)), collision, [gr.root for gr in graphs],
+                         list(zip(node_order, edge_order, hyper_order)), collision, roots,
                          R.settings), []
 
 
@@ -1940,7 +2006,7 @@ def resolve(doc: CDRF, name: Optional[str] = None, search: Iterable = (), check_
     """
     r, problems = _resolve(doc, name, search, check_space)
     if problems:
-        raise ValidationError(problems)
+        raise ValidationError(source_problems(doc, problems))
     return r
 
 
@@ -1956,7 +2022,7 @@ def resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Itera
     """
     b, problems = _resolve_many(doc, names, search, check_space)
     if problems:
-        raise ValidationError(problems)
+        raise ValidationError(source_problems(doc, problems))
     return b
 
 

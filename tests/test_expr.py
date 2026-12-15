@@ -20,9 +20,9 @@ def test_grammar(text, want):
 
 
 def test_names_dotted_and_qualified():
-    scope = {"len": 0.1, "parent.r": 2.0, "acme:scale": 3.0, "mujoco:solref": 0.02}
-    assert ev("len * parent.r + acme:scale", **scope) == pytest.approx(3.2)
-    assert X.names(X.parse("len * parent.r + acme:scale")) == {"len", "parent.r", "acme:scale"}
+    scope = {"len": 0.1, "parent.r": 2.0, "acme.scale": 3.0, "mujoco.solref": 0.02}
+    assert ev("len * parent.r + acme.scale", **scope) == pytest.approx(3.2)
+    assert X.names(X.parse("len * parent.r + acme.scale")) == {"len", "parent.r", "acme.scale"}
 
 
 def test_short_circuit_skips_the_untaken_branch():
@@ -32,7 +32,7 @@ def test_short_circuit_skips_the_untaken_branch():
 
 
 @pytest.mark.parametrize("text, kind", [
-    ("1 +", "syntax"), ("__import__('os')", "syntax"), ("a.b.c", "syntax"), ("1 < 2 < 3", "syntax"),
+    ("1 +", "syntax"), ("__import__('os')", "syntax"), ("a.b.c", "name"), ("1 < 2 < 3", "syntax"),
     ("sin(1, 2)", "syntax"), ("x", "name"), ("'a' + 1", "type"), ("1 && true", "type"), ("1 ? 2 : 3", "type"),
     ("'a' < 'b'", "type"), ("1 == 'a'", "type"), ("1 / 0", "math"), ("sqrt(-1)", "math"), ("9 ** 9 ** 9", "math"),
 ])

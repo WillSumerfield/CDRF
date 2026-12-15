@@ -56,8 +56,8 @@ def test_builder_infers_edge_types_and_matches_a_hand_written_graph():
     b.node("t", "Torso", root=True)
     b.node("a", "Arm")
     b.node("e", "Pad")
-    b.edge("t", "a", "s0")
-    b.edge("a", "e")
+    b.edge("t", "a", "s0", "in")
+    b.edge("a", "e", "out", "in")
     doc = make(arm_space(root=True)).with_graph("g", b.build())
     assert cdrf.model.encode(doc.graphs["g"]) == cdrf.model.encode(want.graphs["g"])
     assert cdrf.validate(doc) == []
@@ -68,7 +68,7 @@ def test_builder_refuses_a_join_no_edge_type_takes():
     b.node("t", "Torso")
     b.node("e", "Pad")
     with pytest.raises(cdrf.ValidationError, match="no edge type joins Torso.s0 to Pad.in"):
-        b.edge("t", "e", "s0")
+        b.edge("t", "e", "s0", "in")
 
 
 def test_writes_and_reads_back(doc, tmp_path):

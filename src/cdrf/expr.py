@@ -15,7 +15,7 @@ ARITY = {"atan2": (2, 2), "clamp": (3, 3), "min": (1, None), "max": (1, None)}
 CONSTANTS = {"pi": math.pi, "true": True, "false": False}
 FIELD = re.compile(r"\$\{([^}]*)\}")
 _TOKEN = re.compile(r"\s*(?:(?P<num>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|(?P<str>'[^']*')"
-                    r"|(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:[.:][A-Za-z_][A-Za-z0-9_]*)?)"
+                    r"|(?P<name>[A-Za-z_][A-Za-z0-9_]*(?:[.][A-Za-z_][A-Za-z0-9_]*)*)"
                     r"|(?P<op>\*\*|==|!=|<=|>=|&&|\|\||[-+*/<>!?:(),]))")
 
 
@@ -137,7 +137,7 @@ def parse(text: str):
 
 
 def names(tree) -> set[str]:
-    """Every name `tree` reads: `x`, `role.x` or `alias:x`, each as one string."""
+    """Every name `tree` reads: `x`, `role.x` or `alias.x`, each as one string."""
     if tree[0] == "name":
         return {tree[1]}
     if tree[0] == "lit":

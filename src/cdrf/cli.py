@@ -96,7 +96,8 @@ def _inspect(args) -> int:
         for name, t in types.items():
             if label == "parameters":
                 shown = {"group": lambda: "group " + " ".join(t.value),
-                         "tree": lambda: "tree " + json.dumps(t.value)}.get(t.type, lambda: _feature(t))()
+                         "node_type": lambda: "node_type " + t.value,
+                         "graph": lambda: "graph " + t.value}.get(t.type, lambda: _feature(t))()
                 print(f"  {name}: {shown}")
                 continue
             print(f"  {name}")

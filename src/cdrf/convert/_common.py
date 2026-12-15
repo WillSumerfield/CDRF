@@ -19,8 +19,8 @@ from ..frames import I3, Tf
 from ..resolve import Resolved, RHyperedge, RShape
 
 STAGE_MASS, STAGE_INERTIA = 1e-5, 1e-10
-"""Mass (kg) and isotropic inertia (kg m²) of a stage or bodiless link with none given (`<target>:stage_mass`,
-`<target>:stage_inertia`)."""
+"""Mass (kg) and isotropic inertia (kg m²) of a stage or bodiless link with none given (`<target>.stage_mass`,
+`<target>.stage_inertia`)."""
 
 
 def f(x) -> str:
@@ -55,9 +55,9 @@ class Out:
 
 
 def stage(features: dict, target: str, where: str, out: Out) -> tuple[float, float]:
-    """`(mass, inertia)` of a stage or bodiless link: `<target>:stage_mass`/`_inertia` from `features`, else the
+    """`(mass, inertia)` of a stage or bodiless link: `<target>.stage_mass`/`_inertia` from `features`, else the
     reported default."""
-    mass, inertia = features.get(f"{target}:stage_mass"), features.get(f"{target}:stage_inertia")
+    mass, inertia = features.get(f"{target}.stage_mass"), features.get(f"{target}.stage_inertia")
     if mass is None or inertia is None:
         out.note(where, f"stage mass {STAGE_MASS} kg, inertia {STAGE_INERTIA} kg m²", "default")
     return (STAGE_MASS if mass is None else mass), (STAGE_INERTIA if inertia is None else inertia)

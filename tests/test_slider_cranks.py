@@ -33,14 +33,14 @@ def _crank(drive=TORQUE, rod=ROD, pin=None, rail=None, features=None, damping=0.
                                                      **(rail or {})}}},
             "Arm": {"ports": {"in": {}}, "body": {"inertial": INERTIAL},
                     "sites": {"spare": {}, "pin": {"xyz": [0, 0, PIN], **(pin or {})}}}},
-        "edge_types": {"hinge": {"parent": "Base", "child": "Arm", "joints": [
+        "edge_types": {"hinge": {"parent_port": "out", "child_port": "in", "parent": "Base", "child": "Arm", "joints": [
             {"type": "revolute", "axis": [0, 1, 0], "driver": "none", "limit": [-3, 3],
              "dynamics": {"damping": damping}}]}},
         "hyperedge_types": {"Piston": {"kind": "slider_crank", "crank": "arm.pin", "slider": "base.rail",
                                        "rod_length": rod, "drive": drive, "features": features or {},
                                        "members": {"base": {"node": "Base"}, "arm": {"node": "Arm"}}}}},
         {"nodes": {"base": {"type": "Base"}, "arm": {"type": "Arm"}},
-         "edges": {"e": {"type": "hinge", "parent": "base", "child": "arm"}},
+         "edges": {"e": {"parent_port": "out", "child_port": "in", "type": "hinge", "parent": "base", "child": "arm"}},
          "hyperedges": {"s": {"type": "Piston", "members": {"base": "base", "arm": "arm"}}}})
 
 

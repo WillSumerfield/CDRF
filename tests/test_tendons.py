@@ -30,13 +30,13 @@ def _cord(route=("base.a", "link.b"), base=None, link=None, friction=0, **fields
                      "ports": {"out": {"xyz": [0.1, 0, 0]}}, "sites": {"a": {}, **(base or {})},
                      "body": {"inertial": INERTIAL}},
             "Link": {"ports": {"in": {}}, "sites": {"b": {}, **(link or {})}, "body": {"inertial": INERTIAL}}},
-        "edge_types": {"slide": {"parent": "Base", "child": "Link", "joints": [
+        "edge_types": {"slide": {"parent_port": "out", "child_port": "in", "parent": "Base", "child": "Link", "joints": [
             {"type": "prismatic", "axis": [1, 0, 0], "driver": "none", "limit": [-1, 1],
              "dynamics": {"damping": friction}}]}},
         "hyperedge_types": {"Cord": {"kind": "spatial_tendon", "route": steps, **fields,
                                      "members": {"base": {"node": "Base"}, "link": {"node": "Link"}}}}},
         {"nodes": {"base": {"type": "Base"}, "link": {"type": "Link"}},
-         "edges": {"e": {"type": "slide", "parent": "base", "child": "link"}},
+         "edges": {"e": {"parent_port": "out", "child_port": "in", "type": "slide", "parent": "base", "child": "link"}},
          "hyperedges": {"c": {"type": "Cord", "members": {"base": "base", "link": "link"}}}})
 
 

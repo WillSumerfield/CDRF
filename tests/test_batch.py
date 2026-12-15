@@ -45,7 +45,7 @@ def walkers(n: int, seed: int = 0, visuals: bool = True) -> cdrf.CDRF:
                 if isinstance(b, dict):
                     b.pop("visual", None)
         from cdrf.hashing import space_hash
-        data["graphs"]["walker"]["space"]["hash"] = space_hash(cdrf.read({"cdrf": "2.0", "space": data["space"]}).space)
+        data["graphs"]["walker"]["space"]["hash"] = space_hash(cdrf.read({"cdrf": "3.0", "space": data["space"]}).space)
     out = {}
     for i in range(n):
         g = copy.deepcopy(data["graphs"]["walker"])
@@ -59,7 +59,7 @@ def walkers(n: int, seed: int = 0, visuals: bool = True) -> cdrf.CDRF:
         if g["edges"]["e3"]["initial"] is None:
             del g["edges"]["e3"]["initial"]
         out[f"w{i}"] = g
-    return cdrf.read({"cdrf": "2.0", "space": data["space"], "graphs": out})
+    return cdrf.read({"cdrf": "3.0", "space": data["space"], "graphs": out})
 
 
 def test_batch_matches_each_graph_alone():
@@ -79,7 +79,7 @@ def test_batch_with_hyperedges_matches_each_graph_alone():
         for k, lo, hi in (("p0", 0.02, 0.06), ("p1", 0.02, 0.06), ("d0", 0.015, 0.04), ("d1", 0.015, 0.04)):
             g["nodes"][k]["features"] = {"length": rng.uniform(lo, hi)}
         graphs[f"g{i}"] = g
-    doc = cdrf.read({"cdrf": "2.0", "space": data["space"], "graphs": graphs})
+    doc = cdrf.read({"cdrf": "3.0", "space": data["space"], "graphs": graphs})
     batch = cdrf.resolve_many(doc)
     for i, name in enumerate(graphs):
         close(cdrf.resolve(doc, name), batch[i], f"[{i}]")
@@ -115,12 +115,12 @@ def test_a_failing_row_fails_alone():
                 "ports": {"in": {}, "out": {"xyz": ["${k > 0 ? sqrt(k) : 0.1}", 0, 0]}},
                 "body": {"collision": [{"sphere": {"radius": "${0.01 / k}"}, "density": 1000}]}},
         "Root": {"ports": {"s": {}}, "root": True}},
-        "edge_types": {"r": {"parent": "Root", "parent_port": "s", "child": "Seg"}}}
+        "edge_types": {"r": {"child_port": "in", "parent": "Root", "parent_port": "s", "child": "Seg"}}}
     graph = lambda k: {"root": "r", "nodes": {"r": {"type": "Root"}, "s": {"type": "Seg", "features": {"k": k}}},
-                       "edges": {"e": {"type": "r", "parent": "r", "child": "s", "parent_port": "s"}}}
+                       "edges": {"e": {"child_port": "in", "type": "r", "parent": "r", "child": "s", "parent_port": "s"}}}
     base = make(space, graph(0.25))
     ref = base.graphs["g"].space
-    doc = cdrf.read({"cdrf": "2.0", "space": space, "graphs": {
+    doc = cdrf.read({"cdrf": "3.0", "space": space, "graphs": {
         f"k{i}": {"space": {"name": ref.name, "hash": ref.hash}, **graph(k)} for i, k in enumerate((0.25, -0.5, 1.0))}})
     good = cdrf.resolve_many(doc, ["k0", "k2"])
     assert good[0].nodes["s"].ports["out"].p[0] == pytest.approx(0.5)

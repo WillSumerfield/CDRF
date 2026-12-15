@@ -11,8 +11,8 @@ RAIL = {"anchor": {"type": "anchor", "value": "rail",
                    "values": {"rail": {"joints": [
                        {"type": "prismatic", "axis": [1, 0, 0], "driver": "none"},
                        {"type": "continuous", "axis": [0, 0, 1], "driver": "none"}]}}},
-        "urdf:stage_mass": {"type": "real", "value": 0.01},
-        "urdf:stage_inertia": {"type": "real", "value": 1e-6}}
+        "urdf.stage_mass": {"type": "real", "value": 0.01},
+        "urdf.stage_inertia": {"type": "real", "value": 1e-6}}
 
 
 def _notes(b) -> list[str]:

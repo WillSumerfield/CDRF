@@ -35,17 +35,17 @@ def arm_space(**extra):
              "Tip": {"ports": {"in": {}}, "sites": {"touch": {"xyz": [0.01, 0, 0], "sensor": {"kind": "touch"}}}},
              "Pad": {"ports": {"in": {}}, "sites": {"touch": {"sensor": {"kind": "touch"}}},
                      "body": {"collision": [{"box": {"size": [0.01, 0.01, 0.002]}, "density": 500}]}}},
-         "edge_types": {"torso_arm": {"parent": "Torso", "parent_port": "s0", "child": "Arm",
+         "edge_types": {"torso_arm": {"child_port": "in", "parent": "Torso", "parent_port": "s0", "child": "Arm",
                                       "joints": [{"type": "revolute", "driver": "child"}]},
-                        "arm_end": {"parent": "Arm", "child": ["Tip", "Pad"]}}}
+                        "arm_end": {"parent_port": "out", "child_port": "in", "parent": "Arm", "child": ["Tip", "Pad"]}}}
     s["node_types"]["Torso"].update(extra)
     return s
 
 
 def arm_graph(end: str):
     return {"nodes": {"t": {"type": "Torso"}, "a": {"type": "Arm"}, "e": {"type": end}},
-            "edges": {"a": {"type": "torso_arm", "parent": "t", "child": "a", "parent_port": "s0"},
-                      "e": {"type": "arm_end", "parent": "a", "child": "e"}}}
+            "edges": {"a": {"child_port": "in", "type": "torso_arm", "parent": "t", "child": "a", "parent_port": "s0"},
+                      "e": {"parent_port": "out", "child_port": "in", "type": "arm_end", "parent": "a", "child": "e"}}}
 
 
 def messages(problems) -> str:
@@ -86,7 +86,7 @@ def coupled(couplings, joints=({}, {}), serial: bool = False, fixed: dict = None
                      "body": {"inertial": {"mass": 0.1, **inertia}}},
             "Link": {"ports": {"in": {}}, "body": {"inertial": {"mass": 0.1, **inertia}},
                      "drives": {"main": {"control": "torque", **drive}}}},
-        "edge_types": {f"j{i}": {"parent": "Base", "parent_port": f"s{i}", "child": "Link", "joints": js}
+        "edge_types": {f"j{i}": {"child_port": "in", "parent": "Base", "parent_port": f"s{i}", "child": "Link", "joints": js}
                        for i, js in enumerate(edges)},
         "hyperedge_types": {f"H{k}": {"kind": "coupling", "members": members, "joints": [at(a), at(b)],
                                       "ratio": ratio, "offset": offset}
@@ -101,7 +101,7 @@ def coupled(couplings, joints=({}, {}), serial: bool = False, fixed: dict = None
         hyperedges["t"] = {"type": "T", "members": roles}
     return make(space, {
         "nodes": {"base": {"type": "Base"}, **{f"l{i}": {"type": "Link"} for i in range(len(edges))}},
-        "edges": {f"e{i}": {"type": f"j{i}", "parent": "base", "parent_port": f"s{i}", "child": f"l{i}"}
+        "edges": {f"e{i}": {"child_port": "in", "type": f"j{i}", "parent": "base", "parent_port": f"s{i}", "child": f"l{i}"}
                   for i in range(len(edges))},
         "hyperedges": hyperedges})
 

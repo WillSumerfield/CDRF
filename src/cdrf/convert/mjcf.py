@@ -329,7 +329,7 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, keep_bodies: bool = 
                     if ("site", m, sid) in routed:
                         lines.append(f'{inner}<site name="{name}" {at}/>')
                     continue
-                size = r.nodes[m].features.get("mujoco:touch_radius") or _reach(r, t, ln, F.p)
+                size = r.nodes[m].features.get("mujoco.touch_radius") or _reach(r, t, ln, F.p)
                 lines.append(f'{inner}<site name="{name}" {at} size="{f(size)}"/>')
                 if site.sensor["noise"]:
                     out.note(where, "sensor noise; MuJoCo stores it but does not apply it", "dropped")
