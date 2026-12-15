@@ -83,7 +83,9 @@ A namespace is an array containing exactly one map of named entries:
 }
 ```
 
-1. The array must contain exactly one map. Entries may themselves be namespaces.
+1. The array must contain exactly one nonempty map. Entries may themselves be namespaces; each namespace
+   must ultimately contain a declaration. Empty collections (`{}`) remain valid where their field permits them,
+   as do empty declaration objects permitted by their declaration schema.
 2. Every reference uses the full dot path, such as `dimensions.length`. There is no implicit relative lookup.
    Duplicate short names in different namespaces are allowed.
 3. Dots are path separators, never literal characters in a segment. A dotted map key is a full-path shorthand;
