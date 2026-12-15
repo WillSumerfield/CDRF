@@ -18,6 +18,8 @@ Fixed `node_type` and `graph` parameters select one existing part type or one na
 
 ## Details
 - **Free parameters** take one value per graph, in `graph.parameters`; missing ones take their `default`.
+- **Numeric choices** use `values` instead of `min`/`max`, just like other features: for example,
+  `{"type": "integer", "values": [2, 4, 8], "default": 4}` permits only those three numbers.
 - **Groups** are always fixed. Their `value` is a list of patterns, and `@name` anywhere a pattern goes means all of
   them.
 - **Node-type references** use `{"type": "node_type", "value": "Part"}`. The type must exist.

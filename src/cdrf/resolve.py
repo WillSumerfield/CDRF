@@ -837,6 +837,8 @@ def domain_problem(f: Feature, v) -> Optional[str]:
             isinstance(v, float) and v.is_integer()):
         return f"{v!r} is not an integer"
     if t in ("real", "integer"):
+        if f.values is not None and v not in f.values:
+            return f"{v!r} is not one of {f.values}"
         if f.min is not None and v < f.min or f.max is not None and v > f.max:
             return f"{v!r} is outside [{f.min}, {f.max}]"
     if t == "bool" and not isinstance(v, bool):

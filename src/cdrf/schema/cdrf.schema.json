@@ -320,11 +320,30 @@
               },
               "default": {
                 "type": "number"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 1,
+                "uniqueItems": true
               }
             },
             "not": {
-              "required": [
-                "values"
+              "anyOf": [
+                {
+                  "required": [
+                    "values",
+                    "min"
+                  ]
+                },
+                {
+                  "required": [
+                    "values",
+                    "max"
+                  ]
+                }
               ]
             }
           }
@@ -350,11 +369,30 @@
               },
               "max": {
                 "type": "integer"
+              },
+              "values": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "minItems": 1,
+                "uniqueItems": true
               }
             },
             "not": {
-              "required": [
-                "values"
+              "anyOf": [
+                {
+                  "required": [
+                    "values",
+                    "min"
+                  ]
+                },
+                {
+                  "required": [
+                    "values",
+                    "max"
+                  ]
+                }
               ]
             }
           }

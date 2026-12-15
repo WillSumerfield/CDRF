@@ -166,7 +166,7 @@ A feature is declared in an element's `features` object (in `parameters` for the
 | `value` | in the domain | — | **fixed**: the value everywhere; a graph **must not** set it |
 | `default` | in the domain | — | **free**: the value when the graph sets none |
 | `min`, `max` | numbers; `real` and `integer` only | unbounded | inclusive bounds |
-| `values` | `enum`: the allowed strings; `anchor`: name → anchor (§6.5) | — | the domain; required for both, not allowed on other types |
+| `values` | `real`/`integer`: allowed numbers; `enum`: allowed strings; `anchor`: name → anchor (§6.5) | — | explicit domain; required for `enum` and `anchor`, optional for numeric types, forbidden otherwise |
 | `shared` | bool; free only | `false` | one value per type for the whole graph (in `graph.shared`) instead of one per node |
 | `unit`, `description` | text | — | documentation |
 
@@ -177,6 +177,15 @@ A feature is declared in an element's `features` object (in `parameters` for the
 4. A feature named `sim.name` (simulator namespace, e.g. `mujoco.solref`, `vsim.rest_offset`) is meant for that
    simulator's converter; other converters ignore it.
 5. **Spec features.** One feature name has meaning to CDRF itself: `anchor` (§6.5), which **must** have type `anchor`.
+6. A `real` or `integer` feature may declare `values` instead of bounds. `values` **must not** coexist with either
+   `min` or `max`. The list **must** be nonempty, contain unique numbers of the declared type, and include the
+   fixed `value` or free `default`. A single choice is allowed. Membership and uniqueness use exact numeric
+   equality: `1` and `1.0` are equal; no rounding tolerance applies. A graph value outside the list is invalid.
+
+```json
+"length": {"type": "real", "values": [0.02, 0.05, 0.08], "default": 0.05, "unit": "m"},
+"count": {"type": "integer", "values": [2, 4, 8], "default": 4}
+```
 
 Namespaced expression names use full dot paths, including `parent.dimensions.length` for a parent feature.
 A Space is invalid if a parameter, local feature or role-qualified feature would give the same expression name

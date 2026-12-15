@@ -6,7 +6,7 @@ tags: [leaf]
 > sets its value.
 
 ## Summary
-A feature is a knob on a part. The space says what the knob is called, what type it is and what range it takes; a
+A feature is a knob on a part. The space says what the knob is called, what type it is and which values it accepts; a
 robot then turns it. A knee's length is a feature: every knee has one, but each knee in a robot can be a different
 length.
 
@@ -45,6 +45,8 @@ How a value is found for a given node is on [[Feature values]].
 
 ## Rules
 - Exactly one of `value` and `default`, and it must be in the domain (`min`/`max`, or one of `values`).
+- `real` and `integer` features can use a `values` list instead of `min`/`max`. The list is nonempty and unique;
+  one choice is allowed. Only listed numbers are valid, with exact numeric equality and no rounding tolerance.
 - Feature values are literals, never expressions.
 - A feature may not shadow an expression-valued Space parameter with the same full name. Groups and fixed references are not expression values.
 - Only free features can be `shared`.

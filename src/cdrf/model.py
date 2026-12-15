@@ -70,7 +70,7 @@ class Anchor:
 
 @dataclass(frozen=True)
 class Feature:
-    """A feature (SPEC §3.3) or parameter (§5). `values`: enum strings, or anchor name → `Anchor` / `None`."""
+    """A feature (SPEC §3.3) or parameter (§5). `values`: numeric choices, enum strings, or anchor name → `Anchor` / `None`."""
     type: str
     value: Any = None
     default: Any = None
