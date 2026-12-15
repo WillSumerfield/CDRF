@@ -3,10 +3,8 @@ title: VSim converter
 tags: [leaf]
 ---
 ## Summary
-Writes a graph as a `.vsim` robot file for the VSim simulator. It is the converter every codesigner library builds its bodies with
-every body, so it is tested against codesigner's own body builder on a fixed set of bodies (Simple, Basic and hand).
-The two XML files match to 1e-12 and VSim imports the same body from both, once names are mapped and each link's
-quantities are moved into one common frame.
+Writes a graph as a `.vsim` robot file for the VSim simulator. Geometry, inertial properties,
+joints and sensors come from the resolved graph.
 
 ```python
 from cdrf.convert import vsim
@@ -20,7 +18,7 @@ vsim.save(vsim.convert(doc), "walker.vsim")
   across a rigid edge, unless it has a body and a sensor site, because VSim reads contact per link.
 - **Mass.** A link gets a density when all its collision shapes share one and none of its bodies has an `inertial`,
   else its resolved inertial.
-- **Stages** and bodiless links take `vsim:stage_mass` and `vsim:stage_inertia` from the edge they hang on (for the
+- **Stages** and bodiless links take `vsim.stage_mass` and `vsim.stage_inertia` from the edge they hang on (for the
   base and its anchor's stages, the base node), else a reported default.
 - **Writes** `touch` sensors, `torque` drives (gear, action range as limits), joint limits with effort and velocity,
   and joint dynamics. An unstated effort or velocity on a limited joint is 3.4e38, a reported default; on a joint with
@@ -46,4 +44,3 @@ vsim.save(vsim.convert(doc), "walker.vsim")
 ## Relates To
 - [[Pipeline/Converters/index|Converters]]: parent
 - [[Cylinders become capsules in VSim]]: why cylinders are kept in CDRF
-- [[Codesigner]]: the libraries that run it

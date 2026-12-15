@@ -34,7 +34,7 @@ vsim.save(body, "walker.vsim")      # walker.vsim + walker.vsim.json (the sideca
   and collisions the output can't make (see [[Collision]]). Contact numbers left unstated on a shape are reported as
   defaults.
 - **Simulator features.** `vsim:…`, `mujoco:…` and `urdf:…` features are for one converter only. The ones read today
-  are `<sim>:stage_mass`, `<sim>:stage_inertia` and `mujoco:touch_radius`; any other is ignored.
+  are `<sim>:stage_mass`, `<sim>:stage_inertia` and `mujoco.touch_radius`; any other is ignored.
 
 ### Known gaps
 None known.

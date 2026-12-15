@@ -31,7 +31,7 @@ give both `fov` and `resolution`; a rangefinder's `max_range` is optional.
 ## In simulators
 | | VSim | MJCF | URDF |
 |---|---|---|---|
-| `touch` | contact sensor on the node's link | a sphere holding the whole link, or of radius `mujoco:touch_radius` | Gazebo contact sensor |
+| `touch` | contact sensor on the node's link | a sphere holding the whole link, or of radius `mujoco.touch_radius` | Gazebo contact sensor |
 | `force`, `torque`, `imu`, `magnetometer`, `velocimeter`, `frame` | reported | written | reported |
 | `camera`, `rangefinder` | reported | reported | reported |
 | `noise`, on a sensor that is written | reported | reported | reported |

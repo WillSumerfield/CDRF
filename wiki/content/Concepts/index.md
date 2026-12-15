@@ -16,8 +16,8 @@ A CDRF file holds a **space**, a **graph**, or both.
   what *is*.
 
 Some ideas cut across both: [[Features]] (the knobs on every element), [[Expressions]] (numbers that depend on
-features), [[Patterns]] (naming many types at once), and [[Frames and units]]. The [[Chain profile]] is an optional
-extra set of rules for tools that search over limbs. New words are defined in the [[Glossary]].
+features), [[Patterns]] (naming many types at once), and [[Frames and units]].
+New words are defined in the [[Glossary]].
 
 ## Contains
 - [[Concepts/Space/index|Space]]: the catalogue of parts and joins
@@ -26,7 +26,6 @@ extra set of rules for tools that search over limbs. New words are defined in th
 - [[Expressions]]: `${…}` values computed from features
 - [[Patterns]]: `Name`, `@group`, `re:` selectors over types
 - [[Frames and units]]: positions, rotations, SI units
-- [[Chain profile]]: rules for limb-search tools
 - [[Glossary]]: every term in one place
 
 ## Relates To

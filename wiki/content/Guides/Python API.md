@@ -22,9 +22,10 @@ mjcf.save(mjcf.convert(r), "out/walker.xml") # file + meshes + sidecar
 ## Details
 | Call | Does |
 |---|---|
-| `cdrf.read(path \| text \| dict, schema=True)` | parse and schema-check, raising `ValidationError` on a broken schema (`schema=False` skips the check, for JSON a program built itself); returns a `CDRF` (`space`, `graphs` by name, `meta`, `base`) |
+| `cdrf.read(path \| text \| dict, schema=True, search=())` | parse and schema-check, raising `ValidationError` on a broken schema (`schema=False` skips the check, for JSON a program built itself); returns a `CDRF` (`space`, `graphs` by name, `meta`, `base`) |
+| `cdrf.derive(source, name, overrides=(), **fields)` | a new document containing the effective derived Space and no inherited graphs; field edits merge, lists replace, and ordered overrides select owned declarations |
 | `cdrf.write(doc)` / `cdrf.save(doc, path)` | to JSON text / to a file, copying its assets beside it |
-| `cdrf.validate(doc, search=(), names=None, full=True)` | every problem, as `Problem` strings with a `pointer`; the graphs (`names`, default all) are checked only once the space is valid. `full=False` checks only graph structure (types, ports, patterns, `where`, one edge per port, members, root) and trusts the space: about 10× faster, for a search checking many candidates |
+| `cdrf.validate(doc, search=(), names=None, full=True)` | every problem, as `Problem` strings with a `pointer`; the graphs (`names`, default all) are checked only once the space is valid. `full=False` checks only graph structure (types, ports, patterns, `where`, one edge per port, members, root, node counts and tree depth) and trusts the space: about 10× faster, for a search checking many candidates |
 | `cdrf.check(doc)` | raise `ValidationError` unless valid |
 | `doc.with_node_type(name, t)`, `with_edge_type`, `with_hyperedge_type` | a new document with the type set, or removed when `t` is `None` |
 | `doc.with_feature(type, feature, f=None, kind="node", **fields)` | a new document with the feature replaced by `f`, or its fields (`default`, `min`, `max`, `value`…) changed |

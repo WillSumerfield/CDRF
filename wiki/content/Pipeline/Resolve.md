@@ -33,8 +33,7 @@ graph order), `collision`, and `root`. `r.layout()` gives the [[Layout]].
 `cdrf.resolve_many(doc, names)` resolves a batch of a document's graphs together, as a search algorithm needs for a
 population. It groups the batch's elements: every node of one type, every edge of one type between two node
 groups, every hyperedge of one type and member groups. It evaluates each field once per group, with each formula
-running on numpy arrays across the group's rows. On 720 random codesigner bodies this is about 0.2 ms a body,
-against about 3 ms one at a time.
+running on numpy arrays across the group's rows.
 
 ```python
 batch = cdrf.resolve_many(doc, names)   # names: graphs of doc; None for all

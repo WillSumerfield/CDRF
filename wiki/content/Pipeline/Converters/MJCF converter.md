@@ -3,10 +3,8 @@ title: MJCF converter
 tags: [leaf]
 ---
 ## Summary
-Writes a graph as MuJoCo XML: the robot alone, ready to include in your own scene with a floor and lights. It is
-tested against the VSim converter on a fixed set of codesigner bodies (Simple, Basic and hand): compiled by MuJoCo,
-they match what VSim imports in link masses, centres and inertias (in one common frame), joints and motors.
-Cylinders are swapped for capsules first.
+Writes a graph as MuJoCo XML: the robot alone, ready to include in your own scene with a floor and lights.
+It preserves the resolved masses, centres of mass, inertias, joints and motors.
 
 ```python
 from cdrf.convert import mjcf
@@ -15,7 +13,7 @@ mjcf.save(mjcf.convert(doc), "out/walker.xml")   # + meshes beside it + walker.x
 
 ## Details
 - **Bodies** are the VSim converter's links, frames parallel to the base node's; joints in series get stage bodies
-  (`mujoco:stage_mass`, `mujoco:stage_inertia`), with a contact exclusion between the two links they join unless
+  (`mujoco.stage_mass`, `mujoco.stage_inertia`), with a contact exclusion between the two links they join unless
   the edge says `collide: true`.
 - **Base.** Floating: a `<freejoint/>`. Anchored: hangs on the world through its anchor's joints.
 - **Inertia** is always the resolved one written out (`inertiafromgeom="false"`).

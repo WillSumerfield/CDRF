@@ -10,7 +10,7 @@ fixed base and a link that swings on it.
 **1. Name it and set the version.**
 
 ```json
-{"cdrf": "2.0", "space": {"name": "me/arm", "node_types": {}, "edge_types": {}}}
+{"cdrf": "3.0", "space": {"name": "me/arm", "node_types": {}, "edge_types": {}}}
 ```
 
 **2. Add a material** so shapes have mass. See [[Materials]].
@@ -39,7 +39,7 @@ top. The link is a capsule whose length is a free [[Features|feature]], with a m
 link's own motor.
 
 ```json
-"edge_types": {"base_link": {"parent": "Base", "parent_port": "top", "child": "Link",
+"edge_types": {"base_link": {"child_port": "in", "parent": "Base", "parent_port": "top", "child": "Link",
                              "joints": [{"type": "revolute", "driver": "child"}]}}
 ```
 
@@ -51,7 +51,7 @@ link's own motor.
 ```json
 "graphs": {"arm": {"space": {"name": "me/arm", "hash": "sha256:…"}, "root": "base",
                    "nodes": {"base": {"type": "Base"}, "arm": {"type": "Link", "features": {"length": 0.15}}},
-                   "edges": {"e0": {"type": "base_link", "parent": "base", "parent_port": "top", "child": "arm"}}}}
+                   "edges": {"e0": {"child_port": "in", "type": "base_link", "parent": "base", "parent_port": "top", "child": "arm"}}}}
 ```
 
 **7. Convert.** `cdrf convert arm.cdrf --to mjcf` writes `arm.xml`. Read its sidecar, `arm.xml.json`, for what was
@@ -60,7 +60,6 @@ defaulted, emulated or dropped.
 ## Rules
 - Every frame inside a node type is in its node frame; check port positions against where the shapes are.
 - Write the hash last: any change to the space changes it.
-- To make a space searchable by codesigner, follow the [[Chain profile]].
 
 ## Relates To
 - [[Guides/index|Guides]]: parent

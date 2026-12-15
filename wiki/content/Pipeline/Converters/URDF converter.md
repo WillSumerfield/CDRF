@@ -13,8 +13,8 @@ urdf.save(urdf.convert(doc), "out/walker.urdf")
 ```
 
 ## Details
-- **Links** are the same as the other converters', with stage links between joints in series (`urdf:stage_mass`,
-  `urdf:stage_inertia`).
+- **Links** are the same as the other converters', with stage links between joints in series (`urdf.stage_mass`,
+  `urdf.stage_inertia`).
 - **Base.** Floating: the root link, and the loader's fixed/floating flag decides. Anchored: hangs on a `world`
   link.
 - **Capsules** become a cylinder and two spheres (URDF has no capsule); reported as an emulation.

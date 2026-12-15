@@ -18,17 +18,17 @@ In the walker, three rules say everything about how it goes together:
 
 ```json
 "edge_types": {
-  "torso_knee": {"parent": "Torso", "parent_port": "re:slot[0-9]+", "child": "Knee",
+  "torso_knee": {"child_port": "in", "parent": "Torso", "parent_port": "re:slot[0-9]+", "child": "Knee",
                  "joints": [{"type": "revolute", "driver": "child", "initial": 0.5}]},
-  "knee_knee":  {"parent": "Knee", "child": "Knee",  "joints": [{"type": "revolute", "driver": "child"}]},
-  "knee_foot":  {"parent": "Knee", "child": "@feet", "joints": [{"type": "revolute", "driver": "parent"}]}
+  "knee_knee":  {"parent_port": "out", "child_port": "in", "parent": "Knee", "child": "Knee",  "joints": [{"type": "revolute", "driver": "child"}]},
+  "knee_foot":  {"parent_port": "out", "child_port": "in", "parent": "Knee", "child": "@feet", "joints": [{"type": "revolute", "driver": "parent"}]}
 }
 ```
 
 Then each edge in the walker's graph names the rule it follows:
 
 ```json
-"e0": {"type": "torso_knee", "parent": "torso", "parent_port": "slot0", "child": "l0"}
+"e0": {"type": "torso_knee", "parent": "torso", "parent_port": "slot0", "child": "l0", "child_port": "in"}
 ```
 
 ## Details
@@ -38,8 +38,7 @@ An edge type has up to five kinds of field:
   - `"Knee"` matches one type.
   - `"@feet"` matches a group. In the walker, `feet` is `re:^Foot/.*`.
   - `"re:.*"` matches every type.
-- **where on them:** `parent_port` and `child_port` name a [[Ports|port]] or a port pattern. The defaults are `out`
-  and `in`.
+- **where on them:** `parent_port` and `child_port` are required selectors: a [[Ports|port]] name or a port pattern.
 - **when:** `where`, a boolean [[Expressions|expression]] over both nodes' features, e.g. `child.mount == 'up'`.
   This lets one edge type depend on a node's settings. See [[Where]].
 - **how they sit:** `mate` is the child port's frame in the parent port's frame with every joint at 0. The default
@@ -81,8 +80,8 @@ See [[Joints]].
 
 Common mistakes:
 
-- **Forgetting the port pattern on the torso.** With no `parent_port`, it defaults to `out`, which the torso doesn't
-  have. Use `re:slot[0-9]+`.
+- **Forgetting a port selector.** Both `parent_port` and `child_port` must be explicit. To allow every torso slot,
+  use `re:slot[0-9]+`.
 - **Expecting `initial` to be per robot.** The type's `initial` is the default for every edge of that type. A graph
   edge overrides it per joint: the walker's `e3` uses `"initial": [-0.5]`.
 
@@ -91,7 +90,7 @@ Common mistakes:
 |---|---|---|---|
 | rigid edge | merged into the parent's link, unless the child has a body and a sensor | same | same |
 | one joint | joint | joint | joint |
-| two joints | stage link between them (`vsim:stage_*`) | stage body (`mujoco:stage_*`) | stage link (`urdf:stage_*`) |
+| two joints | stage link between them (`vsim.stage_*`) | stage body (`mujoco.stage_*`) | stage link (`urdf.stage_*`) |
 | `compliance` | reported | same | same |
 
 How `collide` carries over is on [[Collision]]. What the target can't hold goes to the sidecar's `report`; see

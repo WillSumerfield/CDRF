@@ -19,9 +19,10 @@ and relies on its anchor instead. To give it one, mark the `Torso` type and name
 - `root: true` on a node type means its nodes *may* be a root. Such a type can still appear as an ordinary part
   elsewhere.
 - `graph.root` names one node, whose type must have `root: true`.
-- Tree converters make the root their **base**: the link everything else hangs from. Without one, they take the
+- `space.default_root` optionally names an eligible node type. When `graph.root` is absent, exactly one existing
+  node must have that type. Zero or multiple matches require an explicit `graph.root`; no node is created.
+- Tree converters make the root their **base**: the link everything else hangs from. Without either an explicit root or a Space default, they take the
   first anchored node, else the first node. See [[Layout]].
-- In the [[Chain profile]], the root's ports `s0 … sN` are the slots limbs hang on.
 
 ## Rules
 - A graph's `root` must name a node whose type has `root: true`.
@@ -35,4 +36,3 @@ and relies on its anchor instead. To give it one, mark the `Torso` type and name
 - [[Concepts/Space/Node types/index|Node types]]: parent
 - [[Anchors]]: how the root is held
 - [[Layout]]: the root as base
-- [[Chain profile]]: slots on the root

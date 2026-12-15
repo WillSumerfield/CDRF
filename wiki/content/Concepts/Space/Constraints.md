@@ -14,7 +14,9 @@ a range, but a knee must also be longer than it is wide:
 ```
 
 ## Details
-- A constraint is a boolean [[Expressions|expression]].
+- An expression constraint is a boolean [[Expressions|expression]].
+- A node-count constraint uses `{"kind": "node_count", "types": "@parts", "max": 12}`.
+  Omit `types` to count all nodes; optional `min` supplies a lower bound. Roots and sensors receive no special exemptions.
 - With `node_type`, it is checked on every node of that type and reads that node's features.
 - Without it, it is checked once per graph and reads [[Parameters]], e.g. `scale > 0.6`.
 - Imported spaces' constraints apply too.

@@ -31,4 +31,3 @@ The torso has two leg sockets, `slot0` and `slot1`.
 ## Relates To
 - [[Concepts/Space/Node types/index|Node types]]: parent
 - [[Concepts/Space/Edge types/index|Edge types]]: what plugs into ports
-- [[Chain profile]]: slots `s0 … sN` and out ports

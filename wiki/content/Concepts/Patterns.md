@@ -16,8 +16,8 @@ feet and once for ball feet, the walker writes it once for every foot:
 ## Details
 | Form | Matches |
 |---|---|
-| `"Knee"`, `"acme:Knee"` | that one type (the second imported, see [[Imports]]) |
-| `"@feet"`, `"@acme:feet"` | everything in that group, a fixed `group` [[Parameters\|parameter]] |
+| `"Knee"`, `"acme.Knee"` | that one type (the second imported, see [[Imports]]) |
+| `"@feet"`, `"@acme.feet"` | everything in that group, a fixed `group` [[Parameters\|parameter]] |
 | `"re:^Foot/.*"` | every type whose *whole* name matches the regex |
 | `["Knee", "@feet"]` | the union |
 

@@ -22,8 +22,7 @@ parts, and one rule:
 ```
 
 ## Details
-- **Name.** Every space has one. A name starting `codesigner/` means that codesigner library builds its bodies, and
-  `config` records how it was set up; any other name is a free label.
+- **Name.** Every space has a label. Names do not prescribe how an application uses the space.
 - **Identity.** A space is known by its name *and* its [[Space hash]], so two different spaces can't be mistaken for
   each other even if they share a name. A graph always names its space by both.
 - **Contents:**
@@ -42,8 +41,6 @@ parts, and one rule:
 - A space is valid when its expressions type-check, every pattern matches something, everything it references
   (materials, assets, groups, drives) exists, and its imports resolve. It is checked with every feature at its
   default.
-- A `codesigner/` space must match what that library writes today; a reader that has the library refuses one that
-  differs, naming the differences.
 - Unknown keys are refused everywhere except inside `config`. Put your own data in [[Features]].
 
 ## Reference

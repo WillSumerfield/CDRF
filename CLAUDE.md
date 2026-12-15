@@ -18,7 +18,7 @@ The project wiki is the source of truth for the project's thinking. It lives in 
   - `Concepts`: what each part of a CDRF file is, in plain words then technically.
   - `Reference`: the normative spec: every field, its domain and default, and the rules; SPEC.md is generated from these pages.
   - `Pipeline`: what happens to a file: resolve, layout, hashing and each converter.
-  - `Guides`: how to do a task: the CLI, the Python API, writing a space, exporting from codesigner.
+  - `Guides`: how to do a task: the CLI, the Python API, and writing a space.
   - `Decisions`: choices made in the format and why.
 
 ### Rules

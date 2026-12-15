@@ -35,7 +35,7 @@ feet. Tendons, couplings and collision groups come from `examples/gripper.cdrf`;
   hinge the lower knee's motor turns."
 
   ```json
-  "knee_knee": {"parent": "Knee", "child": "Knee", "joints": [{"type": "revolute", "driver": "child"}]}
+  "knee_knee": {"parent_port": "out", "child_port": "in", "parent": "Knee", "child": "Knee", "joints": [{"type": "revolute", "driver": "child"}]}
   ```
 - **[[Concepts/Space/Hyperedge types/index|Hyperedge types]]**: mechanisms spanning several parts, like a tendon down
   a finger or two joints geared together.
@@ -64,7 +64,7 @@ feet. Tendons, couplings and collision groups come from `examples/gripper.cdrf`;
 - **[[Edges]]**: the joins, each naming the edge type that allows it.
 
   ```json
-  "e1": {"type": "knee_knee", "parent": "l0", "child": "l1"}
+  "e1": {"parent_port": "out", "child_port": "in", "type": "knee_knee", "parent": "l0", "child": "l1"}
   ```
 - **[[Hyperedges]]**: the tendons and couplings, bound to particular parts.
 - Values for free parameters and shared features, and which node is the [[Root]].
@@ -77,7 +77,7 @@ It is checked, [[Resolve|resolved]] to plain numbers, laid out as a tree, and wr
 ### Where to go next
 - New to CDRF: the [[Complete example]], then [[Concepts/index|Concepts]], starting with [[Concepts/Space/index|Space]].
 - Writing a file: [[Writing a space]], then [[Reference/index|Reference]] for every field.
-- Using it: [[Python API]], [[Command line]], [[Codesigner]].
+- Using it: [[Python API]], [[Command line]].
 - Why it is the way it is: [[Decisions/index|Decisions]].
 - A word you don't know: [[Glossary]].
 
@@ -89,5 +89,5 @@ the page you are on.
 - [[Concepts/index|Concepts]]: what each part of a CDRF file is, in plain words then technically
 - [[Reference/index|Reference]]: the normative spec; SPEC.md is generated from these pages
 - [[Pipeline/index|Pipeline]]: what happens to a file: resolve, layout, hashing, converters
-- [[Guides/index|Guides]]: the CLI, the Python API, writing a space, codesigner
+- [[Guides/index|Guides]]: the CLI, the Python API, writing a space
 - [[Decisions/index|Decisions]]: choices made in the format and why

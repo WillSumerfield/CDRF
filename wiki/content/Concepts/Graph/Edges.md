@@ -9,12 +9,12 @@ An edge is one join in a robot: this knee hangs off that slot of the torso. It n
 [[Concepts/Space/Edge types/index|edge type]] that allows it, the two nodes, and which ports:
 
 ```json
-"e0": {"type": "torso_knee", "parent": "torso", "parent_port": "slot0", "child": "l0"},
-"e3": {"type": "torso_knee", "parent": "torso", "parent_port": "slot1", "child": "r0", "initial": [-0.5]}
+"e0": {"type": "torso_knee", "parent": "torso", "parent_port": "slot0", "child": "l0", "child_port": "in"},
+"e3": {"type": "torso_knee", "parent": "torso", "parent_port": "slot1", "child": "r0", "child_port": "in", "initial": [-0.5]}
 ```
 
 ## Details
-- `parent_port` and `child_port` default to `out` and `in`.
+- `parent_port` and `child_port` are both required; neither is inferred.
 - `features` sets the edge type's free features.
 - `initial` overrides the start positions of the type's joints, one entry per joint; `null` keeps the type's. Above,
   the right leg starts at −0.5 rad where the type says 0.5.

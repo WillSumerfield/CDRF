@@ -37,7 +37,7 @@ and the walker's graph sets them:
 - **Who reads it.** [[Expressions]] read features by name: the knee's port sits at `${length}`. A feature nothing
   reads is a **user feature**. CDRF checks its domain and passes it through to the converter's [[Sidecar]], so you
   can carry your own data (a part number, a colour name).
-- **Simulator features.** A name with a lower-case prefix and a colon, like `mujoco:solref` or `vsim:stage_mass`, is
+- **Simulator features.** A name in a simulator namespace, like `mujoco.solref` or `vsim.stage_mass`, is
   for that simulator's converter only; others ignore it.
 - **`anchor`** is the one name CDRF itself gives meaning to: see [[Anchors]].
 
@@ -46,7 +46,7 @@ How a value is found for a given node is on [[Feature values]].
 ## Rules
 - Exactly one of `value` and `default`, and it must be in the domain (`min`/`max`, or one of `values`).
 - Feature values are literals, never expressions.
-- A feature may not have the same name as a space parameter.
+- A feature may not shadow an expression-valued Space parameter with the same full name. Groups and fixed references are not expression values.
 - Only free features can be `shared`.
 - A graph may not set a fixed feature, nor set a shared feature per node.
 
