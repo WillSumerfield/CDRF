@@ -35,14 +35,14 @@ term    := unary ( ( "*" | "/" ) unary )*
 unary   := "-" unary | power
 power   := atom ( "**" unary )?
 atom    := number | string | "true" | "false" | "pi" | name | call | "(" expr ")"
-name    := ident ( "." ident )? | alias ":" ident
+name    := ident ( "." ident )*
 call    := func "(" expr ( "," expr )* ")"
 func    := sin cos tan asin acos atan atan2 sqrt abs min max clamp
 string  := "'" [^']* "'"
 ```
 
-1. A `name` is one token: `a.b` and `a:b` take no spaces, so a conditional with names around its `:` is written
-   `c ? a : b`.
+1. A `name` is one token: dotted names such as `dimensions.length` take no spaces. Colon is the conditional
+   separator, as in `c ? a : b`.
 2. Numbers are IEEE doubles; `**` is right-associative.
 3. `==` and `!=` compare numbers, bools or strings; the others numbers only. `&&`, `||` and `?:` short-circuit.
 4. There are no loops, assignments or user functions, and an implementation **must not** evaluate expressions as
@@ -61,7 +61,7 @@ name as a parameter is refused, so the order never matters. Dotted names read an
 | hyperedge type | own features; `<role>.<f>` for each member role; parameters |
 | material | parameters |
 | constraint | parameters; with `node_type`, as inside that node type |
-| imported parameters | `alias:name` |
+| imported parameters | `alias.name` |
 
 1. An expression in an edge type whose `parent` or `child` is a pattern **must** read only features that **every**
    matched type defines; otherwise the space is invalid (checked when the space is loaded, not when a graph is
@@ -77,7 +77,7 @@ A feature is declared in an element's `features` object (in `parameters` for the
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `type` **req** | `real`, `integer`, `bool`, `enum`, `string`, `anchor` (and `group`, `tree`, parameters only, §5) | — | the feature's type |
+| `type` **req** | `real`, `integer`, `bool`, `enum`, `string`, `anchor` (and `group`, `node_type`, `graph`, parameters only, §5) | — | the feature's type |
 | `value` | in the domain | — | **fixed**: the value everywhere; a graph **must not** set it |
 | `default` | in the domain | — | **free**: the value when the graph sets none |
 | `min`, `max` | numbers; `real` and `integer` only | unbounded | inclusive bounds |
@@ -89,9 +89,13 @@ A feature is declared in an element's `features` object (in `parameters` for the
 2. Feature values are literals, never expressions.
 3. A feature that no expression and no spec field reads is a **user feature**: CDRF gives it no meaning, validates
    its domain, and converters pass it through (§11.4).
-4. A feature named `sim:name` (lower-case prefix, e.g. `mujoco:solref`, `vsim:rest_offset`) is meant for that
+4. A feature named `sim.name` (simulator namespace, e.g. `mujoco.solref`, `vsim.rest_offset`) is meant for that
    simulator's converter; other converters ignore it.
 5. **Spec features.** One feature name has meaning to CDRF itself: `anchor` (§6.5), which **must** have type `anchor`.
+
+Namespaced expression names use full dot paths, including `parent.dimensions.length` for a parent feature.
+A Space is invalid if a parameter, local feature or role-qualified feature would give the same expression name
+two meanings. Namespace names are otherwise unrestricted.
 
 ### 3.4 Patterns
 <!-- wiki -->
@@ -102,14 +106,14 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 
 | Form | Matches |
 |---|---|
-| `"Name"`, `"alias:Name"` | that type |
-| `"@group"`, `"@alias:group"` | every pattern in that group, recursively; a group cycle is refused |
+| `"Name"`, `"alias.Name"` | that type |
+| `"@group"`, `"@alias.group"` | every pattern in that group, recursively; a group cycle is refused |
 | `"re:<regex>"` | every type whose whole name matches `<regex>` |
 | `[p, …]` | the union |
 
 1. `<regex>` uses only syntax shared by Python `re` and ECMAScript: literals, `.`, classes `[…]`, `\d \w \s`,
    anchors, `* + ? {m,n}`, alternation and non-capturing groups.
-2. Regexes match names in the current space; an imported type is matched as `alias:Name`.
+2. Regexes match names in the current space; an imported type is matched as `alias.Name`.
 3. A pattern that matches nothing is refused.
 4. Port fields take a port id or `re:<regex>` over port ids.
 <!-- wiki -->

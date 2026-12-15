@@ -36,7 +36,6 @@ Examples: `examples/walker.cdrf` (a planar walker), `examples/gripper.cdrf` (rai
 - [[Reference/08 Graph|§10 Graph]]: the graph object and validity
 - [[Reference/09 Converters|§11 Converters]]: names, trees, anchors, the sidecar, each target
 - [[Reference/10 Hash and defaults|§12–13 Hash and defaults]]
-- [[Reference/11 Chain profile|§14 Chain profile]]
 - [[Reference/12 Importers|§15 Importers]]: MJCF and URDF robots in
 
 ## Relates To

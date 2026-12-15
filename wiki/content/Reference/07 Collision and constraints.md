@@ -46,6 +46,30 @@ What this is → [[Constraints]]
 | `description` | text | — | documentation |
 
 A graph that breaks a constraint is invalid.
+
+A structural node-count constraint uses a separate form:
+
+```json
+{"kind": "node_count", "types": "@parts", "min": 1, "max": 12}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `kind` **req** | `node_count` | — | count matching graph nodes |
+| `types` | node-type pattern (§3.4) | all nodes | which nodes count |
+| `min`, `max` | nonnegative integers | unbounded | inclusive lower and upper bounds; at least one is required |
+| `description` | text | — | documentation |
+
+The selector must match at least one declared type. When both bounds are present, `min` must not exceed `max`.
+Roots, caps and sensor nodes have no implicit exemptions: only the selector controls counting.
+
+A rooted-tree depth constraint uses `{"kind": "tree_depth", "min": 0, "max": 4}`. Bounds follow the same
+nonnegative-integer rules. It requires one nonempty, connected and acyclic ordinary attachment graph; depth is
+the greatest number of attachment edges from the selected root to any node. Use the explicit root, the Space
+default, or the ordinary anchored/first-node fallback (§10). Edge direction does not change the distance.
+Hyperedges do not contribute depth and do not count as attachment branches or cycles. Without this constraint,
+CDRF still permits branches, cycles and disconnected graphs.
+
 <!-- wiki -->
 
 ## Relates To

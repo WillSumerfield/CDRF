@@ -22,7 +22,7 @@ What this is → [[Concepts/Graph/index|Graph]]
 | `space.name` **req** | string | — | identifies the space, with `hash` |
 | `space.hash` **req** | `sha256:…` (§12) | — | the space's hash |
 | `space.path` | relative path | — | optionally locates it |
-| `root` | node id | — | the node the robot is built out from; its type **must** have `root: true` |
+| `root` | node id | unique node of `space.default_root`, if declared | the node the robot is built out from; its type **must** have `root: true` |
 | `parameters` | name → value | each `default` | free parameter values |
 | `shared` | `{type: {feature: value}}` | each `default` | values of `shared` features of node, edge or hyperedge types |
 | `nodes` | id → node | `{}` | below |
@@ -30,6 +30,10 @@ What this is → [[Concepts/Graph/index|Graph]]
 | `hyperedges` | id → hyperedge | `{}` | below |
 
 If the file also has a `space`, that is the one, and every graph's name and hash **must** match it.
+
+An explicit `root` takes precedence. Otherwise, when the space declares `default_root`, exactly one existing
+node must have that type; zero or multiple matches require an explicit `root`. No node is created. The default
+type must exist and have `root: true`. Without a default, layout uses the first anchored node, else the first node.
 
 **Node:**
 
@@ -45,7 +49,7 @@ If the file also has a `space`, that is the one, and every graph's name and hash
 |---|---|---|---|
 | `type` **req** | edge type name | — | the permission it uses |
 | `parent`, `child` **req** | node ids | — | the two nodes joined |
-| `parent_port`, `child_port` | port ids | `out` / `in` | where on them |
+| `parent_port`, `child_port` **req** | port ids | — | where on them |
 | `features` | name → value | each `default` | free feature values |
 | `initial` | one entry per joint; `null` keeps the type's | the type's | start positions |
 

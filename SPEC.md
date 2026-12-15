@@ -38,7 +38,7 @@ A `.cdrf` file is UTF-8 JSON (RFC 8259) whose top level has:
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `cdrf` **req** | `"2.0"` | — | format version |
+| `cdrf` **req** | `"3.0"` | — | format version |
 | `meta` | `description`, `authors`, `license`, `url` | — | about the file; not part of the space hash |
 | `space` | a space (§4–§9) | — | the parts and how they join |
 | `graphs` | name → graph (§10) | `{}` | robots, each by a name unique in the file |
@@ -64,9 +64,35 @@ A frame given *in* frame F maps coordinates in the new frame to coordinates in F
 
 | What | Form |
 |---|---|
-| node, edge, hyperedge ids; port and site ids | `[A-Za-z0-9_.-]+`, unique within their kind |
-| type and material names | `[A-Za-z0-9_.\-/]+`, unique within their kind; referenced from imports as `alias:Name` |
-| features, parameters, drives, roles, groups, import aliases | `[A-Za-z_][A-Za-z0-9_]*`; a feature may be `sim:name` (§3.3) |
+| node, edge, hyperedge ids; port and site ids | `[A-Za-z0-9_-]+` per segment, unique by full path within their kind |
+| type and material names | `[A-Za-z0-9_\-/]+` per segment, unique by full path within their kind; referenced from imports as `alias.Name` |
+| features, parameters, drives, roles, groups, import aliases | `[A-Za-z_][A-Za-z0-9_]*`; full paths join segments with dots |
+
+### 2.1 Namespaces
+
+Every named declaration collection supports namespaces: parameters, types, materials, imports, graphs,
+features, ports, sites, drives, roles, collision groups, and graph nodes, edges and hyperedges.
+A namespace is an array containing exactly one map of named entries:
+
+```json
+"parameters": {
+  "dimensions": [{
+    "length": {"type": "real", "value": 0.2},
+    "width": {"type": "real", "value": 0.1}
+  }]
+}
+```
+
+1. The array must contain exactly one map. Entries may themselves be namespaces.
+2. Every reference uses the full dot path, such as `dimensions.length`. There is no implicit relative lookup.
+   Duplicate short names in different namespaces are allowed.
+3. Dots are path separators, never literal characters in a segment. A dotted map key is a full-path shorthand;
+   writers may normalize it to nested namespace arrays. There is no escaping for literal dots.
+4. A namespace and a declaration cannot occupy the same path. Duplicate full paths are invalid. An import
+   namespace cannot collide with a local declaration or local namespace.
+5. Namespaces organize named collections only. Fixed fields such as `xyz`, `body` and `joints` retain their
+   structure, and ordinary arrays retain their existing meaning. Asset paths retain their file-path syntax.
+6. Type-selection `group` parameters (§5) select types by patterns; they are distinct from namespaces.
 
 ---
 
@@ -95,14 +121,14 @@ term    := unary ( ( "*" | "/" ) unary )*
 unary   := "-" unary | power
 power   := atom ( "**" unary )?
 atom    := number | string | "true" | "false" | "pi" | name | call | "(" expr ")"
-name    := ident ( "." ident )? | alias ":" ident
+name    := ident ( "." ident )*
 call    := func "(" expr ( "," expr )* ")"
 func    := sin cos tan asin acos atan atan2 sqrt abs min max clamp
 string  := "'" [^']* "'"
 ```
 
-1. A `name` is one token: `a.b` and `a:b` take no spaces, so a conditional with names around its `:` is written
-   `c ? a : b`.
+1. A `name` is one token: dotted names such as `dimensions.length` take no spaces. Colon is the conditional
+   separator, as in `c ? a : b`.
 2. Numbers are IEEE doubles; `**` is right-associative.
 3. `==` and `!=` compare numbers, bools or strings; the others numbers only. `&&`, `||` and `?:` short-circuit.
 4. There are no loops, assignments or user functions, and an implementation **must not** evaluate expressions as
@@ -121,7 +147,7 @@ name as a parameter is refused, so the order never matters. Dotted names read an
 | hyperedge type | own features; `<role>.<f>` for each member role; parameters |
 | material | parameters |
 | constraint | parameters; with `node_type`, as inside that node type |
-| imported parameters | `alias:name` |
+| imported parameters | `alias.name` |
 
 1. An expression in an edge type whose `parent` or `child` is a pattern **must** read only features that **every**
    matched type defines; otherwise the space is invalid (checked when the space is loaded, not when a graph is
@@ -134,7 +160,7 @@ A feature is declared in an element's `features` object (in `parameters` for the
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `type` **req** | `real`, `integer`, `bool`, `enum`, `string`, `anchor` (and `group`, `tree`, parameters only, §5) | — | the feature's type |
+| `type` **req** | `real`, `integer`, `bool`, `enum`, `string`, `anchor` (and `group`, `node_type`, `graph`, parameters only, §5) | — | the feature's type |
 | `value` | in the domain | — | **fixed**: the value everywhere; a graph **must not** set it |
 | `default` | in the domain | — | **free**: the value when the graph sets none |
 | `min`, `max` | numbers; `real` and `integer` only | unbounded | inclusive bounds |
@@ -146,9 +172,13 @@ A feature is declared in an element's `features` object (in `parameters` for the
 2. Feature values are literals, never expressions.
 3. A feature that no expression and no spec field reads is a **user feature**: CDRF gives it no meaning, validates
    its domain, and converters pass it through (§11.4).
-4. A feature named `sim:name` (lower-case prefix, e.g. `mujoco:solref`, `vsim:rest_offset`) is meant for that
+4. A feature named `sim.name` (simulator namespace, e.g. `mujoco.solref`, `vsim.rest_offset`) is meant for that
    simulator's converter; other converters ignore it.
 5. **Spec features.** One feature name has meaning to CDRF itself: `anchor` (§6.5), which **must** have type `anchor`.
+
+Namespaced expression names use full dot paths, including `parent.dimensions.length` for a parent feature.
+A Space is invalid if a parameter, local feature or role-qualified feature would give the same expression name
+two meanings. Namespace names are otherwise unrestricted.
 
 ### 3.4 Patterns
 
@@ -156,14 +186,14 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 
 | Form | Matches |
 |---|---|
-| `"Name"`, `"alias:Name"` | that type |
-| `"@group"`, `"@alias:group"` | every pattern in that group, recursively; a group cycle is refused |
+| `"Name"`, `"alias.Name"` | that type |
+| `"@group"`, `"@alias.group"` | every pattern in that group, recursively; a group cycle is refused |
 | `"re:<regex>"` | every type whose whole name matches `<regex>` |
 | `[p, …]` | the union |
 
 1. `<regex>` uses only syntax shared by Python `re` and ECMAScript: literals, `.`, classes `[…]`, `\d \w \s`,
    anchors, `* + ? {m,n}`, alternation and non-capturing groups.
-2. Regexes match names in the current space; an imported type is matched as `alias:Name`.
+2. Regexes match names in the current space; an imported type is matched as `alias.Name`.
 3. A pattern that matches nothing is refused.
 4. Port fields take a port id or `re:<regex>` over port ids.
 
@@ -180,7 +210,10 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 | Field | Value | Default | Meaning |
 |---|---|---|---|
 | `name` **req** | string without spaces | — | label for this space (below) |
+| `default_root` | node type reference | none | default eligible root type; selects a unique existing node when `graph.root` is omitted (§10) |
 | `config` | any JSON object | — | setup metadata; does not replace the stored space |
+| `extends` | Space reference (§4.3) | none | pinned source Space to derive from |
+| `overrides` | ordered override list (§4.3) | `[]` | edits to inherited declarations; requires `extends` |
 | `imports` | alias → import (§4.1) | `{}` | other spaces used here |
 | `parameters` | name → feature (§5) | `{}` | space-wide features |
 | `materials` | name → material (§7.1) | `{}` | what shapes are made of |
@@ -192,9 +225,8 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 | `constraints` | list (§9.2) | `[]` | rules every graph keeps |
 | `assets` | path → hash (§4.2) | `{}` | every file the space uses |
 
-1. A `name` beginning `codesigner/` identifies a Codesigner space. The stored space defines the library;
-   its name does not require an installed library or matching registry entry. `config` records setup metadata.
-2. Every space is identified by its name together with its hash (§12), including `codesigner/` spaces.
+1. Every space is identified by its name together with its hash (§12). Names have no reserved application meaning.
+2. `config` records setup metadata and does not replace the stored space.
 
 ### 4.1 Imports
 
@@ -209,10 +241,10 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 | `path` | relative path | — | where to find it, relative to this file |
 
 1. Each import makes another space's node types, edge types, hyperedge types, materials, groups and parameters
-   available as `acme:Name`, `@acme:group`, `acme:param`.
+   available as `acme.Name`, `@acme.group`, `acme.param`.
 2. The imported space **must** hash to `hash`. A reader **may** also find it by name and hash.
 3. Imported types keep their own scope: their expressions read their own space's parameters.
-4. Imported constraints apply. A graph sets an imported parameter as `"acme:param"`.
+4. Imported constraints apply. A graph sets an imported parameter as `"acme.param"`.
 5. Import cycles are refused.
 
 ### 4.2 Assets
@@ -223,6 +255,49 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 
 Every file the space references **must** be listed, with the lower-case hex SHA-256 of its bytes. A missing file or a
 wrong hash is refused.
+
+### 4.3 Derived Spaces
+
+A Space may inherit another Space by name and hash, with an optional source path:
+
+```json
+"space": {
+  "name": "example/restricted",
+  "extends": {"name": "example/catalogue", "hash": "sha256:…", "path": "catalogue.cdrf"},
+  "overrides": [
+    {"target": "node_types", "select": "@parts", "set": {"features": {"radius": {"max": 0.1}}}},
+    {"target": "node_types", "select": "Arm", "set": {"features": {"radius": {"max": 0.2}}}},
+    {"target": "edge_types", "select": "wheel_mount", "remove": true},
+    {"target": "node_types", "select": "Wheel", "remove": true}
+  ]
+}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `target` **req** | `space`, `parameters`, `node_types`, `edge_types`, `hyperedge_types`, `materials`, `imports` | — | collection edited, or Space-wide fields |
+| `select` | pattern (§3.4) | — | required except for `space`; names existing declarations |
+| `set` | field → replacement or nested field edits | — | field edits; mutually exclusive with `remove` |
+| `remove` | `true` | — | remove selected declarations; forbidden for `space` |
+
+1. The source must match both name and hash. Source and derivation cycles are invalid.
+2. Inherit the source Space only. Named graphs are not inherited; graph-reference parameters must target graphs
+   explicitly supplied in the new document.
+3. Local Space declarations follow their ordinary schemas and merge into inherited fields; use `set` for partial field edits.
+   Overrides then apply in list order. Later edits win.
+   Unspecified object fields remain inherited. Every list-valued edit replaces the complete list.
+4. In a `set` object, `null` removes the named field. All final required fields and domains must still be valid.
+   Declarations may be added or removed, and domains narrowed or widened; derivation need not produce a subset.
+5. Type selections use CDRF patterns and type-selection groups. Other collections accept exact names, regexes or
+   lists of those selectors. Empty selections are errors.
+6. Overrides edit declarations owned by the Space. To change an imported declaration, derive its owning Space
+   and replace the import reference. Aliases do not grant modification rights over imported declarations.
+7. A removed declaration does not exist. Dangling explicit references and patterns matching nothing remain errors;
+   readers must not prune dependents. Update or remove dependent declarations explicitly.
+8. Overrides apply to existing declarations during derivation, not to components an application might generate later.
+9. Readers materialize the effective Space before hashing, validation and graph resolution. Writers emit the
+   materialized Space; its identity is the same as a directly declared Space with the same effective content.
+   Source import paths and assets retain their source-relative meaning; saving copies inherited assets beside the output.
 
 ---
 
@@ -236,10 +311,20 @@ Space-wide features (§3.3). A free parameter takes one value per graph, set in 
                "limb": {"type": "group", "value": ["Knee", "re:^Cap/.*"]}}
 ```
 
-A parameter of type `tree` is also always fixed. Its `value` is a node `[type, child, …]`: a node type's name, then
-each child a node or `null`, so a tree of node types such as `["Hip", ["Knee", ["Foot"]], null, ["Toe"]]`. Every
-name **must** be a node type. CDRF gives the shape no meaning; a profile may (§14). Neither a group nor a tree is a
-value: no expression reads one, and a graph sets neither.
+A `node_type` parameter is a fixed node-type reference. Its `value` is the full name of an existing node type,
+including any import or namespace path. A `graph` parameter is a fixed reference to an existing named graph in
+the same containing CDRF document. References neither instantiate graphs nor change node types.
+
+```json
+"selected_part": {"type": "node_type", "value": "Part"},
+"selected_assembly": {"type": "graph", "value": "assemblies.example"}
+```
+
+Groups and references are not expression values, and a graph cannot override them. A reference requires `value`;
+`default` and free reference domains are invalid. The removed `tree` datatype is invalid.
+Graph references contribute the target name to the Space hash, not the graph contents. Graphs may therefore
+refer to their containing Space's hash without recursive hashing. Imported graph-reference parameters keep
+referencing graphs in their source document.
 
 ---
 
@@ -499,8 +584,8 @@ simulator's own default, or the value its converter picks, which the converter *
 |---|---|---|---|
 | `parent` **req** | pattern (§3.4) | — | node types allowed as parent |
 | `child` **req** | pattern | — | node types allowed as child |
-| `parent_port` | port id or `re:` pattern | `out` | parent ports allowed |
-| `child_port` | port id or `re:` pattern | `in` | child ports allowed |
+| `parent_port` **req** | port id or `re:` pattern | — | parent ports allowed |
+| `child_port` **req** | port id or `re:` pattern | — | child ports allowed |
 | `where` | boolean expression | — | the type applies only where it is true; absent, it always applies |
 | `mate` **E** | frame | identity | the child port's frame in the parent port's frame, with every joint at 0 |
 | `joints` | list of joints (below) | `[]`: rigid | in series, parent side first |
@@ -637,6 +722,29 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
 
 A graph that breaks a constraint is invalid.
 
+A structural node-count constraint uses a separate form:
+
+```json
+{"kind": "node_count", "types": "@parts", "min": 1, "max": 12}
+```
+
+| Field | Value | Default | Meaning |
+|---|---|---|---|
+| `kind` **req** | `node_count` | — | count matching graph nodes |
+| `types` | node-type pattern (§3.4) | all nodes | which nodes count |
+| `min`, `max` | nonnegative integers | unbounded | inclusive lower and upper bounds; at least one is required |
+| `description` | text | — | documentation |
+
+The selector must match at least one declared type. When both bounds are present, `min` must not exceed `max`.
+Roots, caps and sensor nodes have no implicit exemptions: only the selector controls counting.
+
+A rooted-tree depth constraint uses `{"kind": "tree_depth", "min": 0, "max": 4}`. Bounds follow the same
+nonnegative-integer rules. It requires one nonempty, connected and acyclic ordinary attachment graph; depth is
+the greatest number of attachment edges from the selected root to any node. Use the explicit root, the Space
+default, or the ordinary anchored/first-node fallback (§10). Edge direction does not change the distance.
+Hyperedges do not contribute depth and do not count as attachment branches or cycles. Without this constraint,
+CDRF still permits branches, cycles and disconnected graphs.
+
 ---
 
 ## 10. Graph
@@ -651,7 +759,7 @@ A graph that breaks a constraint is invalid.
 | `space.name` **req** | string | — | identifies the space, with `hash` |
 | `space.hash` **req** | `sha256:…` (§12) | — | the space's hash |
 | `space.path` | relative path | — | optionally locates it |
-| `root` | node id | — | the node the robot is built out from; its type **must** have `root: true` |
+| `root` | node id | unique node of `space.default_root`, if declared | the node the robot is built out from; its type **must** have `root: true` |
 | `parameters` | name → value | each `default` | free parameter values |
 | `shared` | `{type: {feature: value}}` | each `default` | values of `shared` features of node, edge or hyperedge types |
 | `nodes` | id → node | `{}` | below |
@@ -659,6 +767,10 @@ A graph that breaks a constraint is invalid.
 | `hyperedges` | id → hyperedge | `{}` | below |
 
 If the file also has a `space`, that is the one, and every graph's name and hash **must** match it.
+
+An explicit `root` takes precedence. Otherwise, when the space declares `default_root`, exactly one existing
+node must have that type; zero or multiple matches require an explicit `root`. No node is created. The default
+type must exist and have `root: true`. Without a default, layout uses the first anchored node, else the first node.
 
 **Node:**
 
@@ -674,7 +786,7 @@ If the file also has a `space`, that is the one, and every graph's name and hash
 |---|---|---|---|
 | `type` **req** | edge type name | — | the permission it uses |
 | `parent`, `child` **req** | node ids | — | the two nodes joined |
-| `parent_port`, `child_port` | port ids | `out` / `in` | where on them |
+| `parent_port`, `child_port` **req** | port ids | — | where on them |
 | `features` | name → value | each `default` | free feature values |
 | `initial` | one entry per joint; `null` keeps the type's | the type's | start positions |
 
@@ -802,7 +914,7 @@ The sidecar is JSON:
    a body and a sensor site (a contact reading is per link); a separate child hangs on a fixed joint.
 3. A link's mass is a density when all its collision shapes share one and no body in it has an `inertial`, else its
    resolved inertial.
-4. Stages and bodiless links take `vsim:stage_mass` (kg) and `vsim:stage_inertia` (kg·m², isotropic) from the edge
+4. Stages and bodiless links take `vsim.stage_mass` (kg) and `vsim.stage_inertia` (kg·m², isotropic) from the edge
    they hang on (for the base and its anchor's stages, the base node), else a reported default.
 5. It writes `touch` sensors and `torque` drives. A joint's `effort` and `velocity` go on its `<limit>`, so only when
    it has a limit; unstated ones are 3.4e38, reported as a default. On a joint with no limit, stated ones are
@@ -822,7 +934,7 @@ The sidecar is JSON:
 1. The MJCF converter writes the robot alone (no floor or light, and an `<option>` only for
    `settings.mujoco.integrator`), with the VSim converter's links as bodies and their frames parallel to the base
    node's.
-2. Joints in series get stage bodies, as in VSim (`mujoco:stage_mass`, `mujoco:stage_inertia`). The two
+2. Joints in series get stage bodies, as in VSim (`mujoco.stage_mass`, `mujoco.stage_inertia`). The two
    links they join get a contact exclusion, unless the edge says `collide: true`.
 3. A floating base has a `<freejoint/>`; an anchored one hangs on the world through its anchor's joints.
 4. Every body's inertial is the resolved one written out (`inertiafromgeom="false"`).
@@ -836,7 +948,7 @@ The sidecar is JSON:
    0), and `velocity` a `<velocity>` whose `kv` is `kp`. A `position` or `velocity` drive's action is its target, so
    MuJoCo's gear stays 1. `action_range` is `ctrlrange` and `effort` the joint's `actuatorfrcrange`. Joint `dynamics`
    map to `stiffness springref damping frictionloss armature`.
-8. Sensors `touch` (a site sphere holding the node's link, or `mujoco:touch_radius`), `force`, `torque`, `imu`
+8. Sensors `touch` (a site sphere holding the node's link, or `mujoco.touch_radius`), `force`, `torque`, `imu`
    (`.acc`, `.gyro`), `magnetometer`, `velocimeter` and `frame` (`.pos`, `.quat`) are written.
 9. Collision exclusions are written as `<exclude>`, except between a body and its parent where MuJoCo already skips
    them. It doesn't skip a base welded to the world and that base's jointed children.
@@ -872,8 +984,8 @@ The sidecar is JSON:
 
 ### 11.7 URDF
 
-1. The URDF converter writes the same links, with stage links between joints in series (`urdf:stage_mass`,
-   `urdf:stage_inertia`).
+1. The URDF converter writes the same links, with stage links between joints in series (`urdf.stage_mass`,
+   `urdf.stage_inertia`).
 2. A floating base is the root link (the loader's fixed/floating flag decides); an anchored one hangs on a `world`
    link.
 3. URDF has no capsule: it is a cylinder and two spheres (emulated).
@@ -901,7 +1013,9 @@ an ASCII STL written as binary (the only STL MuJoCo reads).
 ## 12. Space hash
 
 `sha256:` + the lower-case hex SHA-256 of the space's **canonical form**, serialised by RFC 8785 (JSON
-Canonicalization Scheme). The canonical form is the `space` object with:
+Canonicalization Scheme). Derived Spaces are materialized first. Namespace declarations use full dot paths in the canonical form, so
+nested namespace arrays and full-path keys have the same identity. Graph references hash their target names,
+not graph contents. The canonical form is the effective `space` object with:
 
 - every `description` removed, every import's `path` (it locates a space; the hash identifies it), and every
   `root: false`;
@@ -921,7 +1035,6 @@ hashed. Two spaces with the same canonical form are the same space.
 
 | Field | Default |
 |---|---|
-| edge type `parent_port` / `child_port`; graph edge ports | `out` / `in` |
 | `mate`, any frame (port, site, shape, anchor) | identity |
 | `joints` | `[]` (rigid) |
 | `collide` | `false` |
@@ -937,93 +1050,6 @@ hashed. Two spaces with the same canonical form are the same space.
 | hyperedge joint `index` | `0` |
 | collision shape `group` | `default` |
 | drive named by `parent` / `child` / `self` | `main` |
-
----
-
-## 14. The chain profile
-
-A **profile** is a set of extra rules a space may follow so that a particular kind of tool can use it. The chain
-profile is for design search over limbs: every robot is a root with one tree of parts per slot. A tool
-that searches these trees (such as codesigner's morphology library) refuses a space outside it; the space is still valid
-CDRF and still converts.
-
-| Rule | |
-|---|---|
-| Root | node types with `root: true` and ports `s0 … sN`, their **slots**, all in group `roots`. The one in use is `codesigner:root`, else the first declared. Its free `real` features are root parameters; a tool may replace its `anchor` with its own mount |
-| Modules | the node types listed in `codesigner:modules`, in that order. Each is entered at one port and has no `anchor` feature |
-| Oriented | a module with a free `integer` feature `entry` is **oriented**: each value in `entry`'s range is one orientation. All legal incoming joins at one entry value must name one physical child port; ambiguous entries are refused. An entry with no incoming join is unavailable |
-| Out ports | the union of physical ports that can legally hold a module child across orientations, in declared port order. Exclude joins on the occupied entry port; unavailable positions remain empty without renumbering |
-| Kinds | a **cap** can hold no module child in any orientation; an **effector** has drives and owns exactly one joint across its incoming and populated outgoing edges at their actual ports; any other module is a **connector** |
-| Edges | enter the child at one port. A `where` may read only `parent.entry` and `child.entry`; no free edge features. A joint's driver is the child or the parent, never `none` |
-| Trees | a module holds at most one child on each out port, and may fill several. Where several edge types join the same two types at the same ports and entries, the first declared is used |
-| Slots | every slot takes the same modules |
-| Values | a `real` feature of a module or root is a search value: free with `min` and `max`, per node, or per type when `shared`. A fixed `real` is a constant. Free space parameters are only `codesigner:` ones |
-
-A plain module is entered at `in`. Each physical port holds at most one child. Child ports may stay empty;
-explicit caps are optional and count toward the module budget. Complete trees must satisfy joint ownership and
-both size limits. A standalone orientation edit preserves every child subtree and its values on the same physical
-port; refuse an edit that would invalidate a retained join or ownership.
-
-A joint's limits are the span over every edge type that has the module drive it. A module's **length** is the
-distance from its entry port to the farthest port a module-to-module edge joins at, or to its site `end`.
-
-### Graphs
-Graph node ids are `root`, and `s<slot>` followed by `_<k>` for each step down, where `k` is the 0-based out port the
-child hangs on (`s0`, `s0_0`, `s0_0_1`); the graph names `root` as its root.
-A space carries its stock designs as named graphs:
-
-| Graph | Holds |
-|---|---|
-| `limb.<kind>` | one limb, on slot `s0` of the root in use |
-| `body.<kind>` | a whole body, on its own root type |
-
-An automatically added tip has id `<leaf-id>_tip`, outside the module-path namespace, including when its type is
-also in the module vocabulary. It consumes no module budget or search position. An explicit cap keeps an ordinary
-module id. A non-module node may be spliced out when it has one child only if the resulting module join has one
-unambiguous legal physical-port interpretation; refuse ambiguous or branching splices.
-
-### Parameters
-Space parameters codesigner reads; all optional unless marked.
-
-| Parameter | Value | Default | Meaning |
-|---|---|---|---|
-| `codesigner:modules` | group | required | the module types, in vocabulary order |
-| `codesigner:root` | tree | the first root type | the root type in use |
-| `codesigner:root_<kind>` | tree | | the root type a root kind names (such as `palm`) |
-| `codesigner:root_radius`, `root_out`, `root_bend` | real, axis, axis | | the **general root** a tool writes for a kind with no named type: a sphere of that radius, slots facing `root_out`, bent toward `root_bend` (axes such as `+x`, `-y`) |
-| `codesigner:root_density` or `root_mass` | real | | the general root's default density, or its mass as a solid sphere; a parametric root derives default density from mass and default volume, then searched values may change mass |
-| `codesigner:parametric_root` | bool | `false` | the general-root generator declares `root_radius`, `root_density` and shared `slot_tilt` features; radius scales slot offsets, tilt rotates each slot about its local bend axis |
-| `codesigner:feature_overrides` | string (JSON object) | | wildcard `type.feature` overrides retained for generated roots; search permissions do not collapse feature ranges |
-| `codesigner:tip` | tree | | the automatic contact-sensor type for non-cap leaves; absent legal joins add no tip. See Tip selection below |
-| `codesigner:tip_own_link` | bool | `false` | keep each applicable leaf its own link, so the tip reads it alone |
-| `codesigner:default_limb` | string | required for default limbs | the starting limb: a `<kind>` with a graph `limb.<kind>` |
-| `codesigner:max_depth` | integer | `4` | positive integer: most modules on a root-to-leaf path, root excluded, caps included |
-| `codesigner:max_modules` | integer | `codesigner:max_depth` | positive integer: most modules in one slot tree, including caps |
-| `codesigner:parameter_only` | bool | `false` | values-only shorthand when `search_mode` is absent |
-| `codesigner:search_mode` | string | derived from `parameter_only` | `combined`, `values_only` or `topology_only`; respectively search modules and values, hold the starting skeleton, or disable numerical search while retaining/copying values and giving fresh modules defaults |
-| `codesigner:vsim_frames` | string | `base` | where VSim link frames sit: `base` or `joint` |
-| `codesigner:assets` | string | | a codesigner asset set (such as `BLEAP`) that mesh paths are relative to; else they are relative to the file |
-| `codesigner:mount_<x>` | real | codesigner's | how a task's mount joints are built as the root's anchor. `<x>`: `slide_gear`, `hinge_gear`, `effort`, `slide_velocity`, `hinge_velocity`, `stage_mass`, `stage_inertia`; `damping`, `stiffness`, `friction`, `armature` (any given writes all four on every mount joint) |
-
-### Tip selection
-
-Automatic tips attach only to non-cap leaves, never to unused ports on a module with a child. Exclude the occupied
-entry port. No legal join means no automatic tip; more than one distinct physical parent/child port pair requires
-the library to disambiguate. Equivalent edges at the same pair use the first declared edge.
-
-A module type may declare these fixed literal string features (not search values):
-
-| Field | Value | Default | Meaning |
-|---|---|---|---|
-| `codesigner:tip_port` | string | unique legal pair, else refuse ambiguity | physical parent port for the automatic tip |
-| `codesigner:tip_port_<entry>` | string | unsuffixed selector | override for an oriented module's integer entry, decimal spelling |
-
-A selector must name an existing port with a legal tip join in each applicable reachable leaf orientation. It must
-leave one physical attachment pair; otherwise refuse it. Plain modules use only the unsuffixed feature. Free,
-expression-valued and per-node selector overrides are outside this profile. The tip uses one unambiguous plain
-entry port. Explicit cap sensors and module-declared sensors retain their meaning.
-
-A joint's start position is its `initial` (§7.2).
 
 ---
 

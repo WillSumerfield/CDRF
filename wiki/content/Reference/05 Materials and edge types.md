@@ -95,8 +95,8 @@ What this is → [[Concepts/Space/Edge types/index|Edge types]]
 |---|---|---|---|
 | `parent` **req** | pattern (§3.4) | — | node types allowed as parent |
 | `child` **req** | pattern | — | node types allowed as child |
-| `parent_port` | port id or `re:` pattern | `out` | parent ports allowed |
-| `child_port` | port id or `re:` pattern | `in` | child ports allowed |
+| `parent_port` **req** | port id or `re:` pattern | — | parent ports allowed |
+| `child_port` **req** | port id or `re:` pattern | — | child ports allowed |
 | `where` | boolean expression | — | the type applies only where it is true; absent, it always applies |
 | `mate` **E** | frame | identity | the child port's frame in the parent port's frame, with every joint at 0 |
 | `joints` | list of joints (below) | `[]`: rigid | in series, parent side first |

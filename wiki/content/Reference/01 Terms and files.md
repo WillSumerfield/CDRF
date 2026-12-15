@@ -32,7 +32,7 @@ A `.cdrf` file is UTF-8 JSON (RFC 8259) whose top level has:
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `cdrf` **req** | `"2.0"` | — | format version |
+| `cdrf` **req** | `"3.0"` | — | format version |
 | `meta` | `description`, `authors`, `license`, `url` | — | about the file; not part of the space hash |
 | `space` | a space (§4–§9) | — | the parts and how they join |
 | `graphs` | name → graph (§10) | `{}` | robots, each by a name unique in the file |
@@ -58,9 +58,36 @@ A frame given *in* frame F maps coordinates in the new frame to coordinates in F
 
 | What | Form |
 |---|---|
-| node, edge, hyperedge ids; port and site ids | `[A-Za-z0-9_.-]+`, unique within their kind |
-| type and material names | `[A-Za-z0-9_.\-/]+`, unique within their kind; referenced from imports as `alias:Name` |
-| features, parameters, drives, roles, groups, import aliases | `[A-Za-z_][A-Za-z0-9_]*`; a feature may be `sim:name` (§3.3) |
+| node, edge, hyperedge ids; port and site ids | `[A-Za-z0-9_-]+` per segment, unique by full path within their kind |
+| type and material names | `[A-Za-z0-9_\-/]+` per segment, unique by full path within their kind; referenced from imports as `alias.Name` |
+| features, parameters, drives, roles, groups, import aliases | `[A-Za-z_][A-Za-z0-9_]*`; full paths join segments with dots |
+
+### 2.1 Namespaces
+
+Every named declaration collection supports namespaces: parameters, types, materials, imports, graphs,
+features, ports, sites, drives, roles, collision groups, and graph nodes, edges and hyperedges.
+A namespace is an array containing exactly one map of named entries:
+
+```json
+"parameters": {
+  "dimensions": [{
+    "length": {"type": "real", "value": 0.2},
+    "width": {"type": "real", "value": 0.1}
+  }]
+}
+```
+
+1. The array must contain exactly one map. Entries may themselves be namespaces.
+2. Every reference uses the full dot path, such as `dimensions.length`. There is no implicit relative lookup.
+   Duplicate short names in different namespaces are allowed.
+3. Dots are path separators, never literal characters in a segment. A dotted map key is a full-path shorthand;
+   writers may normalize it to nested namespace arrays. There is no escaping for literal dots.
+4. A namespace and a declaration cannot occupy the same path. Duplicate full paths are invalid. An import
+   namespace cannot collide with a local declaration or local namespace.
+5. Namespaces organize named collections only. Fixed fields such as `xyz`, `body` and `joints` retain their
+   structure, and ordinary arrays retain their existing meaning. Asset paths retain their file-path syntax.
+6. Type-selection `group` parameters (§5) select types by patterns; they are distinct from namespaces.
+
 <!-- wiki -->
 
 ## Relates To

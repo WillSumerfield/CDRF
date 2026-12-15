@@ -13,7 +13,9 @@ What this is → [[Space hash]]
 <!-- /wiki -->
 
 `sha256:` + the lower-case hex SHA-256 of the space's **canonical form**, serialised by RFC 8785 (JSON
-Canonicalization Scheme). The canonical form is the `space` object with:
+Canonicalization Scheme). Derived Spaces are materialized first. Namespace declarations use full dot paths in the canonical form, so
+nested namespace arrays and full-path keys have the same identity. Graph references hash their target names,
+not graph contents. The canonical form is the effective `space` object with:
 
 - every `description` removed, every import's `path` (it locates a space; the hash identifies it), and every
   `root: false`;
@@ -33,7 +35,6 @@ hashed. Two spaces with the same canonical form are the same space.
 
 | Field | Default |
 |---|---|
-| edge type `parent_port` / `child_port`; graph edge ports | `out` / `in` |
 | `mate`, any frame (port, site, shape, anchor) | identity |
 | `joints` | `[]` (rigid) |
 | `collide` | `false` |

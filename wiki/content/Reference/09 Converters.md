@@ -113,7 +113,7 @@ What this is → [[VSim converter]]
    a body and a sensor site (a contact reading is per link); a separate child hangs on a fixed joint.
 3. A link's mass is a density when all its collision shapes share one and no body in it has an `inertial`, else its
    resolved inertial.
-4. Stages and bodiless links take `vsim:stage_mass` (kg) and `vsim:stage_inertia` (kg·m², isotropic) from the edge
+4. Stages and bodiless links take `vsim.stage_mass` (kg) and `vsim.stage_inertia` (kg·m², isotropic) from the edge
    they hang on (for the base and its anchor's stages, the base node), else a reported default.
 5. It writes `touch` sensors and `torque` drives. A joint's `effort` and `velocity` go on its `<limit>`, so only when
    it has a limit; unstated ones are 3.4e38, reported as a default. On a joint with no limit, stated ones are
@@ -136,7 +136,7 @@ What this is → [[MJCF converter]]
 1. The MJCF converter writes the robot alone (no floor or light, and an `<option>` only for
    `settings.mujoco.integrator`), with the VSim converter's links as bodies and their frames parallel to the base
    node's.
-2. Joints in series get stage bodies, as in VSim (`mujoco:stage_mass`, `mujoco:stage_inertia`). The two
+2. Joints in series get stage bodies, as in VSim (`mujoco.stage_mass`, `mujoco.stage_inertia`). The two
    links they join get a contact exclusion, unless the edge says `collide: true`.
 3. A floating base has a `<freejoint/>`; an anchored one hangs on the world through its anchor's joints.
 4. Every body's inertial is the resolved one written out (`inertiafromgeom="false"`).
@@ -150,7 +150,7 @@ What this is → [[MJCF converter]]
    0), and `velocity` a `<velocity>` whose `kv` is `kp`. A `position` or `velocity` drive's action is its target, so
    MuJoCo's gear stays 1. `action_range` is `ctrlrange` and `effort` the joint's `actuatorfrcrange`. Joint `dynamics`
    map to `stiffness springref damping frictionloss armature`.
-8. Sensors `touch` (a site sphere holding the node's link, or `mujoco:touch_radius`), `force`, `torque`, `imu`
+8. Sensors `touch` (a site sphere holding the node's link, or `mujoco.touch_radius`), `force`, `torque`, `imu`
    (`.acc`, `.gyro`), `magnetometer`, `velocimeter` and `frame` (`.pos`, `.quat`) are written.
 9. Collision exclusions are written as `<exclude>`, except between a body and its parent where MuJoCo already skips
    them. It doesn't skip a base welded to the world and that base's jointed children.
@@ -189,8 +189,8 @@ What this is → [[MJCF converter]]
 What this is → [[URDF converter]]
 <!-- /wiki -->
 
-1. The URDF converter writes the same links, with stage links between joints in series (`urdf:stage_mass`,
-   `urdf:stage_inertia`).
+1. The URDF converter writes the same links, with stage links between joints in series (`urdf.stage_mass`,
+   `urdf.stage_inertia`).
 2. A floating base is the root link (the loader's fixed/floating flag decides); an anchored one hangs on a `world`
    link.
 3. URDF has no capsule: it is a cylinder and two spheres (emulated).
