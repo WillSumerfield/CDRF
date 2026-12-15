@@ -50,10 +50,25 @@ def test_deep_namespaces_and_duplicate_short_names_are_independent():
     assert expr.evaluate(expr.parse("first.nested.x + second.nested.x"), {"first.nested.x": 1, "second.nested.x": 2}) == 3
 
 
-@pytest.mark.parametrize("entries", [[], [{}, {}], [3]])
+@pytest.mark.parametrize("entries", [[], [{}], [{}, {}], [3], [{"nested": [{}]}]])
 def test_namespace_arrays_contain_exactly_one_map(entries):
     with pytest.raises(cdrf.ValidationError):
         make({"name": "bad", "parameters": {"dimensions": entries}})
+
+
+def test_empty_namespace_is_rejected_without_schema_validation():
+    with pytest.raises(cdrf.ValidationError, match="namespace 'dimensions' must contain a declaration"):
+        cdrf.read({"cdrf": cdrf.VERSION, "space": {"name": "bad", "parameters": {"dimensions": [{}]}}},
+                  schema=False)
+
+
+def test_empty_collections_and_empty_declarations_remain_valid():
+    doc = make({"name": "empty", "parameters": {}, "node_types": {
+        "parts": [{"Blank": {}, "Socket": {"ports": {"in": {}}}}]}})
+    assert cdrf.validate(doc) == []
+    back = cdrf.read(cdrf.write(doc))
+    assert set(back.space.node_types) == {"parts.Blank", "parts.Socket"}
+    assert "in" in back.space.node_types["parts.Socket"].ports
 
 
 @pytest.mark.parametrize("parameters", [

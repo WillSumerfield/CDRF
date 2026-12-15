@@ -2979,7 +2979,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_0"
+              "$ref": "#/$defs/named_collection_0",
+              "minProperties": 1
             }
           }
         ]
@@ -3007,7 +3008,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_1"
+              "$ref": "#/$defs/named_collection_1",
+              "minProperties": 1
             }
           }
         ]
@@ -3028,7 +3030,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_2"
+              "$ref": "#/$defs/named_collection_2",
+              "minProperties": 1
             }
           }
         ]
@@ -3049,7 +3052,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_3"
+              "$ref": "#/$defs/named_collection_3",
+              "minProperties": 1
             }
           }
         ]
@@ -3070,7 +3074,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_4"
+              "$ref": "#/$defs/named_collection_4",
+              "minProperties": 1
             }
           }
         ]
@@ -3091,7 +3096,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_5"
+              "$ref": "#/$defs/named_collection_5",
+              "minProperties": 1
             }
           }
         ]
@@ -3133,7 +3139,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_6"
+              "$ref": "#/$defs/named_collection_6",
+              "minProperties": 1
             }
           }
         ]
@@ -3154,7 +3161,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_7"
+              "$ref": "#/$defs/named_collection_7",
+              "minProperties": 1
             }
           }
         ]
@@ -3175,7 +3183,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_8"
+              "$ref": "#/$defs/named_collection_8",
+              "minProperties": 1
             }
           }
         ]
@@ -3196,7 +3205,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_9"
+              "$ref": "#/$defs/named_collection_9",
+              "minProperties": 1
             }
           }
         ]
@@ -3217,7 +3227,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_10"
+              "$ref": "#/$defs/named_collection_10",
+              "minProperties": 1
             }
           }
         ]
@@ -3238,7 +3249,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_11"
+              "$ref": "#/$defs/named_collection_11",
+              "minProperties": 1
             }
           }
         ]
@@ -3259,7 +3271,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_12"
+              "$ref": "#/$defs/named_collection_12",
+              "minProperties": 1
             }
           }
         ]
@@ -3292,7 +3305,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_13"
+              "$ref": "#/$defs/named_collection_13",
+              "minProperties": 1
             }
           }
         ]
@@ -3313,7 +3327,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_14"
+              "$ref": "#/$defs/named_collection_14",
+              "minProperties": 1
             }
           }
         ]
@@ -3334,7 +3349,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_15"
+              "$ref": "#/$defs/named_collection_15",
+              "minProperties": 1
             }
           }
         ]
@@ -3370,7 +3386,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_16"
+              "$ref": "#/$defs/named_collection_16",
+              "minProperties": 1
             }
           }
         ]
@@ -3438,7 +3455,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_17"
+              "$ref": "#/$defs/named_collection_17",
+              "minProperties": 1
             }
           }
         ]
@@ -3493,7 +3511,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_18"
+              "$ref": "#/$defs/named_collection_18",
+              "minProperties": 1
             }
           }
         ]
@@ -3514,7 +3533,8 @@
             "minItems": 1,
             "maxItems": 1,
             "items": {
-              "$ref": "#/$defs/named_collection_19"
+              "$ref": "#/$defs/named_collection_19",
+              "minProperties": 1
             }
           }
         ]

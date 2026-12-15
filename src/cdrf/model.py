@@ -603,6 +603,8 @@ def flatten_namespaces(values: dict, prefix: str = "", path: tuple = ()) -> dict
     for name, value in values.items():
         qual = prefix + name
         if isinstance(value, list) and len(value) == 1 and isinstance(value[0], dict):
+            if not value[0]:
+                raise ValueError(f"namespace {qual!r} must contain a declaration")
             entries = flatten_namespaces(value[0], qual + ".", path + (name, 0))
         else:
             entries = NamedMap({qual: value}, {qual: path + (name,)})
