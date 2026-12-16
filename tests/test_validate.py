@@ -35,8 +35,8 @@ SPACE_RULES = {
     "feature shadows parameter": (lambda d: d["space"]["node_types"]["Knee"]["features"].update(
         scale={"type": "real", "default": 1}), "shadows"),
     "pattern edge reads a feature one type lacks": (
-        lambda d: d["space"]["edge_types"]["knee_foot"]["joints"][0].update(initial="${child.pattern == 'plain' ? 0 : 1}"),
-        "unknown name 'child.pattern'"),
+        lambda d: d["space"]["edge_types"]["knee_foot"]["joints"][0].update(initial="${(0.0 if (child.pattern == 'plain') else 1.0)}"),
+        "Variable `child` not found"),
     "expression of the wrong type": (lambda d: d["space"]["node_types"]["Knee"]["ports"]["out"].update(
         xyz=["${length > 0}", 0, 0]), "needs a number"),
     "default outside its domain": (lambda d: d["space"]["node_types"]["Knee"]["features"]["length"].update(
@@ -73,7 +73,7 @@ GRAPH_RULES = {
     "bad enum": (lambda g: g["nodes"]["f1"]["features"].update(pattern="striped"), "not one of"),
     "bad anchor option": (lambda g: g["nodes"]["torso"]["features"].update(anchor="rails"), "anchor option"),
     "constraint broken": (lambda g: g["shared"]["Knee"].update(radius=0.01) or g["nodes"]["l1"]["features"].update(
-        length=0.015), "is false"),
+        length=0.015), "a knee is longer than it is wide"),
     "unknown parameter": (lambda g: g["parameters"].update(size=2), "no parameter"),
     "group as a value": (lambda g: g["parameters"].update(feet=1), "is a group"),
     "initial of the wrong length": (lambda g: g["edges"]["e3"].update(initial=[0.1, 0.2]), "2 entries"),

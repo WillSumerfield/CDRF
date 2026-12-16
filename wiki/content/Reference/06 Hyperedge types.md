@@ -23,6 +23,7 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
 | `kind` **req** | `coupling`, `fixed_tendon`, `spatial_tendon`, `slider_crank` | — | below |
 | `members` **req** | role → `{"node": pattern}` or `{"edge": pattern}` | — | `node` patterns select node types; `edge` patterns select edge type names |
 | `features` | name → feature (§3.3) | `{}` | the hyperedge type's own features |
+| `tags` | list of tag names (§3.5) | `[]` | author-defined type classifications, inherited by every hyperedge |
 | `description` | text | — | documentation |
 
 1. Fields are **E** and read `<role>.<f>` (§3.2).

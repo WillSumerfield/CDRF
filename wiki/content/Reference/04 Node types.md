@@ -19,6 +19,7 @@ What this is → [[Concepts/Space/Node types/index|Node types]]
 | Field | Value | Default | Meaning |
 |---|---|---|---|
 | `features` | name → feature (§3.3) | `{}` | the type's own features |
+| `tags` | list of tag names (§3.5) | `[]` | author-defined type classifications, inherited by every node |
 | `root` | bool | `false` | its nodes may be a graph's **root** |
 | `ports` **E** | id → frame (§6.1) | `{}` | where edges attach |
 | `sites` **E** | id → site (§6.2) | `{}` | sensors, tendon routes, wraps, thrust |
@@ -177,6 +178,7 @@ What this is → [[Drives]]
 | `adhesion` | `force` (**req**), N | — | pulls the node's own collision shapes toward whatever they touch, scaled by the action |
 | `transmission` | `"joint"` or `{"site", "direction"}`; `direction` defaults to the site's +z | `"joint"` | `joint`: acts on the joints and tendons that name this drive. `site`: a force (or thrust) at a site, along `direction` in the site frame |
 | `axis`, `limit`, `dynamics` | as on a joint (§7.2); `axis` in the node frame | — | defaults for every joint this drive turns; missing `dynamics` fields are `0` |
+| `zero_offset` **E** | number, radians | `0` | default physical zero-pose rotation for revolute/continuous joints this drive turns (§7.2); a joint may override it |
 
 1. `gains` is allowed only with `position` and `velocity`.
 2. The `pneumatic`, `muscle` and `adhesion` blocks are allowed only with their control mode, where they are required.
@@ -202,7 +204,10 @@ node floats) or an anchor:
 
 1. An empty `joints` list welds the node to the world. A node type without an `anchor` feature always floats.
 2. An axis written on an anchor joint is in the world frame; one inherited from a drive is mapped from the node
-   frame at zero position.
+   frame in the reference pose before offsets. Anchor hinges use the same `zero_offset` rules as edge hinges;
+   their offsets compose in joint order about the same pivots as reported motion. The final anchor joint pivots
+   at `frame.xyz`; preceding anchor joints pivot at the world origin. For a single hinge, the offset changes
+   the node's orientation at the anchor position, without rotating that position about the world origin.
 3. Any number of nodes **may** be anchored.
 4. Where the world frame sits (the spawn pose) is not part of CDRF.
 <!-- wiki -->

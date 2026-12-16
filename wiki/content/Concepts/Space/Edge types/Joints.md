@@ -21,8 +21,12 @@ No axis or limit is written: the joint takes them from the knee's `main` drive (
 - **Driver.** Whose motor turns it: `child` or `parent` (their `main` drive), `child.<drive>` / `parent.<drive>`
   (a named one), or `none` (passive, unactuated).
 - **Inherited from the drive.** A driven joint takes `axis`, `limit` and `dynamics` from its drive wherever it
-  states none, field by field. The drive's axis is in its node's frame and is turned into the joint's frame at zero
-  position.
+  states none, field by field. The drive's axis is in its node's frame and is turned into the joint's reference
+  frame before zero offsets are applied.
+- **Zero offset.** A revolute or continuous hinge may set `zero_offset` in radians, or inherit it from its drive
+  (otherwise zero). At reported angle 0, its attached geometry is already rotated by that amount about the
+  positive hinge axis. Its limits and control targets remain relative to the new zero. This differs from
+  `initial`, which sets a starting angle, and `spring_ref`, which sets a spring's rest angle.
 - **Own fields.** `axis` (in the parent port frame) or `axes` for universal; `limit` `[lo, hi]` (a cone half-angle
   for spherical); `dynamics` (damping, stiffness, spring rest position, dry friction, armature); `initial`, the start
   position.
@@ -54,6 +58,7 @@ them (`<edge>/0.stage`), with mass from `<sim>:stage_mass` and `<sim>:stage_iner
 | spherical, universal | refused | refused | refused |
 | damping, friction | written | written | written |
 | stiffness | written | written | Gazebo only (emulated) |
+| `zero_offset` | baked into zero-pose geometry and axes | same | same |
 | `spring_ref` | reported | written | Gazebo only |
 | armature | written | written | reported |
 | `initial` | reported unless 0 | same | same |

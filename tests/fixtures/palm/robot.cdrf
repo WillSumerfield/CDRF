@@ -1,10 +1,10 @@
 {
-  "cdrf": "3.0",
+  "cdrf": "4.0",
   "graphs": {
     "robot": {
       "space": {
         "name": "fixtures/palm",
-        "hash": "sha256:ee79865f38b81fc77bb69ad80e4b6c4a6f0a617aaeed876c18fa287af2cef463",
+        "hash": "sha256:743508b6368a3fb00d6f216cad0d09e327e813e700b9db785f55b3d09cccb743",
         "path": "palm.cdrf"
       },
       "shared": {

@@ -10,7 +10,7 @@ fixed base and a link that swings on it.
 **1. Name it and set the version.**
 
 ```json
-{"cdrf": "3.0", "space": {"name": "me/arm", "node_types": {}, "edge_types": {}}}
+{"cdrf": "4.0", "space": {"name": "me/arm", "node_types": {}, "edge_types": {}}}
 ```
 
 **2. Add a material** so shapes have mass. See [[Materials]].

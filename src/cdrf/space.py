@@ -36,7 +36,10 @@ class Ctx:
 
     def asset_base(self, path: str) -> Optional[Path]:
         origin = (self.space.asset_sources or {}).get(path)
-        return origin[1] if origin is not None and origin[0] == (self.space.assets or {}).get(path) else self.base
+        digest = (self.space.assets or {}).get(path)
+        if digest is None:
+            digest = next((module.hash for module in (self.space.modules or {}).values() if module.path == path), None)
+        return origin[1] if origin is not None and origin[0] == digest else self.base
 
 
 @dataclass
@@ -78,6 +81,10 @@ class Registry:
                     continue
                 feat, gctx = self.groups[g]
                 got = self.match(gctx, feat.value, kind, where, _stack + (g,))
+            elif p.startswith("#"):
+                tag = ctx.q(p[1:])
+                got = {q for q, (t, owner) in table.items()
+                       if any(owner.q(name) == tag for name in t.tags or ())}
             elif p.startswith("re:"):
                 rx = re.compile(p[3:])
                 got = {q for q in table if (l := ctx.local(q)) is not None and rx.fullmatch(l)}

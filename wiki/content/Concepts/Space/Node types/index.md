@@ -24,6 +24,7 @@ The walker's knee, cut down:
 Every field is optional, and every frame inside a node type is in its **node frame**.
 
 - **`features`**: its knobs. See [[Features]].
+- **`tags`**: author-defined classifications, such as `motor` and `sensor`, selected with `#motor`. See [[Patterns]].
 - **`ports`**: where edges attach. See [[Ports]].
 - **`sites`**: frames for sensors, tendon routes and thrust. See [[Sites]] and [[Sensors]].
 - **`body`**: what it's made of, rigid or deformable. With none, the part is massless. See

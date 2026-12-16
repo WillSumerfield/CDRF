@@ -98,12 +98,13 @@ What this is → [[Concepts/Space/Edge types/index|Edge types]]
 | `parent_port` **req** | port id or `re:` pattern | — | parent ports allowed |
 | `child_port` **req** | port id or `re:` pattern | — | child ports allowed |
 | `where` | boolean expression | — | the type applies only where it is true; absent, it always applies |
-| `mate` **E** | frame | identity | the child port's frame in the parent port's frame, with every joint at 0 |
+| `mate` **E** | frame | identity | the child port's frame in the parent port's frame, with every joint's geometric motion at 0 (reported hinge coordinate `q = -zero_offset`) |
 | `joints` | list of joints (below) | `[]`: rigid | in series, parent side first |
 | `compliance.stiffness` **req** **E** | 6-vector, x y z rx ry rz | — | a spring at the mate, in the parent port frame, on the axes no joint frees |
 | `compliance.damping` **E** | 6-vector | zeros | its damper, same axes |
 | `collide` | bool | `false` | whether the parent and child nodes collide with each other |
 | `features` | name → feature (§3.3) | `{}` | the edge type's own features |
+| `tags` | list of tag names (§3.5) | `[]` | author-defined type classifications, inherited by every edge |
 | `description` | text | — | documentation |
 
 1. **An edge type is the permission**: a graph edge is valid only against its type (§10.1).
@@ -113,11 +114,13 @@ What this is → [[Concepts/Space/Edge types/index|Edge types]]
 **Pose.** With joints `J₁ … Jₙ` at positions `q`, the child's node frame in the parent's node frame is
 
 ```
-T = P_parent · J₁(q₁) · … · Jₙ(qₙ) · M · P_child⁻¹
+T = P_parent · J₁(q₁ + o₁) · … · Jₙ(qₙ + oₙ) · M · P_child⁻¹
 ```
 
-where `P_parent` and `P_child` are the ports and `M` the mate. Joints sit at the parent port, in series, parent side
-first; joint *k*'s axis is expressed in the frame after joints 1 … k−1.
+where `P_parent` and `P_child` are the ports and `M` the mate. For a revolute or continuous joint, `o` is its resolved
+`zero_offset`; for all other joint types, `o = 0`. Joints sit at the parent port, in series, parent side first;
+joint *k*'s declared axis is expressed in the frame after the preceding joints' motions. Offsets compose with
+the existing mate, including its translation; they do not replace it.
 
 #### Joints **E**
 <!-- wiki -->
@@ -131,6 +134,7 @@ What this is → [[Joints]]
 | `axis` | unit 3-vector, parent port frame | the drive's | revolute, continuous and prismatic |
 | `axes` | two unit 3-vectors, parent port frame | — | universal only, where it is required |
 | `limit` | `[lo, hi]` rad or m; spherical: the cone half-angle | the drive's | a continuous joint has none and ignores its drive's |
+| `zero_offset` **E** | number, radians; revolute and continuous only | the drive's, else `0` | positive-axis rotation of the physical pose at reported coordinate `q = 0` |
 | `dynamics.damping` | ≥ 0 | the drive's, else `0` | viscous damping |
 | `dynamics.stiffness` | ≥ 0 | the drive's, else `0` | spring toward `spring_ref` |
 | `dynamics.spring_ref` | number | the drive's, else `0` | the stiffness's rest position |
@@ -140,15 +144,22 @@ What this is → [[Joints]]
 | `mujoco.solreflimit` | 2 numbers | `settings.mujoco.joint`'s, else MuJoCo's | MuJoCo only: limit reference |
 | `mujoco.solimplimit` | 3 to 5 numbers | `settings.mujoco.joint`'s, else MuJoCo's | MuJoCo only: limit impedance |
 
-1. A driven joint takes `axis`, `limit` and `dynamics` from its driver's drive, field by field, wherever it states
+1. A driven joint takes `axis`, `limit`, `zero_offset` and `dynamics` from its driver's drive, field by field, wherever it states
    none.
-2. A drive's `axis` is in its own node's frame and is mapped into the joint's frame at zero position: for a `child`
+2. A drive's `axis` is in its own node's frame and is mapped into the joint's reference frame before offsets: for a `child`
    driver by the rotation of `M · P_child⁻¹`, for a `parent` driver by the inverse rotation of `P_parent`.
 3. A revolute, continuous or prismatic joint **must** have an `axis`, and a revolute joint a `limit`: its own or its
    drive's. A `none` joint has no drive, so it states its own; it is unactuated. A drive has no `axes`, so a
    universal joint always states its own. A spherical joint needs none.
 4. A prismatic joint with no `limit` (its own or its drive's) slides without limit.
 5. The drive's actuation turns the joint.
+6. `zero_offset` changes the morphology's physical zero pose. Limits, `initial`, `spring_ref`, position targets
+   and coupling coordinates remain in reported joint coordinates, relative to that zero. It is not a sensor
+   calibration that preserves the old physical stops. An explicit joint value, including `0`, overrides its
+   drive's default. A passive hinge may set it directly. Declaring or inheriting it on another joint type is invalid.
+7. A node feature named `zero_offset` has no automatic meaning. A drive may read an ordinary feature as
+   `"zero_offset": "${zero_offset}"`; an edge joint may read `"${child.zero_offset}"` or
+   `"${parent.zero_offset}"`. Those features use the ordinary fixed/free, range/list and shared rules (§3.3).
 
 | Kind | Written as |
 |---|---|

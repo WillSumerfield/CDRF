@@ -23,6 +23,7 @@ Examples: `examples/walker.cdrf` (a planar walker), `examples/gripper.cdrf` (rai
 | **Edge type** / **edge** | a permitted join between two node types / one join in a graph, from a parent port to a child port |
 | **Hyperedge type** / **hyperedge** | an element spanning several nodes or edges: coupling, tendon or linkage |
 | **Feature** | a named, typed variable; fixed in the space or free (set by the graph) |
+| **Tag** | an author-defined classification on a type, inherited unchanged by graph elements (§3.5) |
 | **Port** | a named frame on a node type where an edge attaches |
 | **Site** | a named frame on a node type for sensors, tendon routes, wraps and thrust |
 | **Drive** | an actuator belonging to a node type |
@@ -38,7 +39,7 @@ A `.cdrf` file is UTF-8 JSON (RFC 8259) whose top level has:
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `cdrf` **req** | `"3.0"` | — | format version |
+| `cdrf` **req** | `"4.0"` | — | format version |
 | `meta` | `description`, `authors`, `license`, `url` | — | about the file; not part of the space hash |
 | `space` | a space (§4–§9) | — | the parts and how they join |
 | `graphs` | name → graph (§10) | `{}` | robots, each by a name unique in the file |
@@ -67,6 +68,7 @@ A frame given *in* frame F maps coordinates in the new frame to coordinates in F
 | node, edge, hyperedge ids; port and site ids | `[A-Za-z0-9_-]+` per segment, unique by full path within their kind |
 | type and material names | `[A-Za-z0-9_\-/]+` per segment, unique by full path within their kind; referenced from imports as `alias.Name` |
 | features, parameters, drives, roles, groups, import aliases | `[A-Za-z_][A-Za-z0-9_]*`; full paths join segments with dots |
+| type tags | `[A-Za-z_][A-Za-z0-9_]*`, case-sensitive; selectors qualify imports as `#alias.tag` |
 
 ### 2.1 Namespaces
 
@@ -109,33 +111,36 @@ expression:
 - `${…}` inside a longer string is replaced by the value's text, yielding a string (e.g. a mesh path). A number
   is written as ECMAScript writes it (`3`, not `3.0`); a bool as `true` or `false`.
 
-Grammar inside `${}`:
+CDRF 4.0 uses Starlark for every expression, including bare `where` and constraint expressions.
+The executable profile is `cdrf-starlark-1/starlark-pyo3-2026.1.3`: standard Starlark with
+floating-point numbers and the `struct` extension, plus the CDRF library below. There is no legacy evaluator.
+A 3.0 document must be migrated manually and is rejected by a 4.0 reader.
 
-```
-expr    := cond
-cond    := or ( "?" expr ":" expr )?
-or      := and ( "||" and )*
-and     := not ( "&&" not )*
-not     := "!" not | cmp
-cmp     := sum ( ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) sum )?
-sum     := term ( ( "+" | "-" ) term )*
-term    := unary ( ( "*" | "/" ) unary )*
-unary   := "-" unary | power
-power   := atom ( "**" unary )?
-atom    := number | string | "true" | "false" | "pi" | name | call | "(" expr ")"
-name    := ident ( "." ident )*
-call    := func "(" expr ( "," expr )* ")"
-func    := sin cos tan asin acos atan atan2 sqrt abs min max clamp
-string  := "'" [^']* "'"
-```
+Use `True`/`False`, `and`/`or`/`not`, and `a if condition else b`. Exponentiation is `pow(a, b)`;
+`**`, `&&`, `||`, `!` and `?:` are not supported. Strings, lists, dictionaries, indexing,
+comprehensions, and ordinary Starlark truthiness follow the runtime profile. Undefined names fail
+compilation even in an untaken branch; runtime operations in untaken branches are skipped.
+Integers remain integers and `/` performs floating-point division. Physical numeric fields reject
+bools. Division by zero, math domain errors, nonfinite numeric results, and type errors are failures.
 
-1. A `name` is one token: dotted names such as `dimensions.length` take no spaces. Colon is the conditional
-   separator, as in `c ? a : b`.
-2. Numbers are IEEE doubles; `**` is right-associative.
-3. `==` and `!=` compare numbers, bools or strings; the others numbers only. `&&`, `||` and `?:` short-circuit.
-4. There are no loops, assignments or user functions, and an implementation **must not** evaluate expressions as
-   host-language code.
-5. Division by zero, a domain error or a type mismatch is an error naming the field.
+Inline fields contain one expression. Reusable functions and statement bodies live in separate
+hash-pinned `.star` modules (§4.4). Modules may define functions, construct local lists/dictionaries,
+and load declared modules. Implementations must never execute source as Python or other host code.
+
+The expression scope includes `pi`, standard Starlark built-ins (`len`, `all`, `any`, `min`, `max`,
+`sorted`, and others), and numerical helpers `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`,
+`sqrt`, `floor`, `ceil`, `exp`, `log`, `pow`, `clamp`, `sum`. `distinct`, `average`, `result` and
+`violation` are provided by the CDRF library. Modules may use `load("cdrf", "sum", "violation", ...)`.
+`clamp(x, lo, hi)` requires `lo <= hi`. `sum([])` is zero; `all([])` is true and `any([])` false.
+`min` and `max` require nonempty inputs; supply a fallback with an explicit condition. `average`
+accepts `default=...` for an empty input. Missing feature/field reads require an explicit fallback.
+
+Only explicit host capabilities are available: no Python/native imports, arbitrary filesystem/network
+access, clocks, or randomness. Authors are trusted. Application-controlled cancellation, wall-time,
+checkpoint, stack, source-size and module-count limits guard accidental runaways. Cooperative
+cancellation cannot guarantee a hard memory bound or interrupt every native allocation.
+Function recursion is allowed within those limits. Module-import cycles and lazy graph-data
+dependency cycles are rejected independently.
 
 ### 3.2 Scope
 
@@ -154,7 +159,12 @@ name as a parameter is refused, so the order never matters. Dotted names read an
 1. An expression in an edge type whose `parent` or `child` is a pattern **must** read only features that **every**
    matched type defines; otherwise the space is invalid (checked when the space is loaded, not when a graph is
    built). The same holds for hyperedge roles.
-2. No expression can read a node's position in a graph, so a type means the same thing wherever it is used.
+2. Every graph-evaluated expression may read `graph`, local module aliases and `measurements` (§9.2).
+   Geometry may depend on graph selection without resolving unrelated geometry. Explicit scalar declaration
+   reads are lazy and cached per graph; dependency cycles fail with their chain. Graph-dependent formulas
+   are deferred from default-value Space checks to candidate evaluation.
+3. `graph`, `measurements`, module aliases, `__cdrf_context__`, and implementation names beginning `_cdrf_` are reserved.
+   Imported declarations keep the graph query and module scope of their declaring Space.
 
 ### 3.3 Features
 
@@ -199,6 +209,7 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 |---|---|
 | `"Name"`, `"alias.Name"` | that type |
 | `"@group"`, `"@alias.group"` | every pattern in that group, recursively; a group cycle is refused |
+| `"#tag"`, `"#alias.tag"` | types carrying a tag in this Space, or the named imported Space (§3.5) |
 | `"re:<regex>"` | every type whose whole name matches `<regex>` |
 | `[p, …]` | the union |
 
@@ -207,6 +218,35 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 2. Regexes match names in the current space; an imported type is matched as `alias.Name`.
 3. A pattern that matches nothing is refused.
 4. Port fields take a port id or `re:<regex>` over port ids.
+
+### 3.5 Type tags
+
+Node, edge and hyperedge types may declare `tags`, a list of author-defined, case-sensitive names matching
+`[A-Za-z_][A-Za-z0-9_]*`. Names have no reserved meaning and need no central declaration. A type may carry
+several tags; duplicates are invalid. Tags belong to types only: graph elements inherit them and cannot add,
+remove or override them.
+
+```json
+"node_types": {"Motor": {"tags": ["motor", "sensor"]}, "Tip": {"tags": ["fingertip"]}},
+"parameters": {"actuators": {"type": "group", "value": ["#motor", "#vendor.motor"]}}
+```
+
+1. `#motor` matches local types with that tag, including types in local namespaces, but not imported types.
+   `#vendor.motor` matches types declared by the `vendor` import; nested imports use their full alias path.
+   A group in an imported Space resolves its tag selectors in that Space's scope.
+2. Matching is restricted to the type kind expected at the use site. `#motor` as a node selector never selects
+   an edge or hyperedge. It does not select ports, materials, parameters, drives or graph-element ids.
+3. `@motor` remains a group reference, independent of `#motor`. Groups can combine tags from several Spaces.
+   Selector lists retain union semantics: matching several selectors does not count an element several times.
+   A selector matching no declared type is invalid, even if a node-count bound is zero. A valid selector may
+   match no instances in a particular graph. No intersection, negation or tag-regex syntax is introduced.
+4. Tags are unordered membership. Omitting `tags` and writing `[]` are equivalent. Membership changes the
+   Space hash; ordering does not (§12). Tags neither create physical capabilities nor imply a counting weight.
+5. Derived Space edits follow §4.3: `set.tags` replaces the complete list, `tags: null` removes it, and later
+   overrides select the current effective tags. Imported declarations retain their existing ownership rules.
+6. Resolved graph elements expose immutable tag sets qualified from the consuming root Space, for example
+   `motor` or `vendor.motor`, without `#`. Converter sidecars preserve these tags by original element kind/id
+   (§11.4), including nodes merged into a simulator link. Tags do not alter simulator physics.
 
 ---
 
@@ -234,7 +274,9 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 | `hyperedge_types` | name → hyperedge type (§8) | `{}` | couplings, tendons, linkages |
 | `collision` | groups and exclusions (§9.1) | — | which parts collide |
 | `constraints` | list (§9.2) | `[]` | rules every graph keeps |
-| `assets` | path → hash (§4.2) | `{}` | every file the space uses |
+| `assets` | path → hash (§4.2) | `{}` | mesh and other non-module assets |
+| `modules` | alias → `{path, hash}` (§4.4) | `{}` | pinned Starlark modules |
+| `measurements` | name → `module.function` (§4.4) | `{}` | reusable graph functions |
 
 1. Every space is identified by its name together with its hash (§12). Names have no reserved application meaning.
 2. `config` records setup metadata and does not replace the stored space.
@@ -312,6 +354,33 @@ A Space may inherit another Space by name and hash, with an optional source path
 
 ---
 
+### 4.4 Starlark modules and measurements
+
+```json
+"modules": {"rules": {"path": "formulas/rules.star", "hash": "sha256:…"}},
+"measurements": {"total_cost": "rules.total_cost"}
+```
+
+Both `path` and `hash` are required. Paths are relative asset paths with no parent traversal;
+source files use `.star`. Hashes are SHA-256 of the exact UTF-8 bytes, including whitespace and
+line endings. A missing module, invalid UTF-8, hash mismatch, syntax error, undeclared load or
+import cycle fails loading. Source changes require a new pin. Module aliases and measurement
+names are simple Starlark identifiers; `cdrf` is reserved for the bundled standard library.
+
+`load("rules", "function")` uses a logical declared alias, never a filesystem or Python import.
+Every transitive dependency must be declared in the same owning Space's `modules` map. Modules
+initialize independently of graphs. Their public top-level function and assignment declarations
+are available through `rules.function` in expressions. Loaded imports can be re-exported by an
+explicit assignment. Module names belong to their declaring Space, including imported Spaces.
+
+Measurements name exported functions, with `graph` as the explicit first argument and any
+additional arguments afterward. Functions compose by ordinary Starlark calls and declared loads.
+For example, `measurements.total_cost(graph) <= budget` calls the same function exposed through
+the Python measurement query API. Measurement output must cross the JSON-compatible value boundary.
+The Python query caches identical named queries within an evaluation; graph declaration reads are
+cached independently. Module assets are copied on save and retain source ownership through derivation,
+like mesh assets. They need no duplicate entry in `assets`.
+
 ## 5. Parameters
 
 Space-wide features (§3.3). A free parameter takes one value per graph, set in `graph.parameters`. A parameter of type
@@ -348,6 +417,7 @@ referencing graphs in their source document.
 | Field | Value | Default | Meaning |
 |---|---|---|---|
 | `features` | name → feature (§3.3) | `{}` | the type's own features |
+| `tags` | list of tag names (§3.5) | `[]` | author-defined type classifications, inherited by every node |
 | `root` | bool | `false` | its nodes may be a graph's **root** |
 | `ports` **E** | id → frame (§6.1) | `{}` | where edges attach |
 | `sites` **E** | id → site (§6.2) | `{}` | sensors, tendon routes, wraps, thrust |
@@ -488,6 +558,7 @@ and the scaled inertia is `I′ = tr(S′)·𝟙 − S′`. For uniform `s`: `un
 | `adhesion` | `force` (**req**), N | — | pulls the node's own collision shapes toward whatever they touch, scaled by the action |
 | `transmission` | `"joint"` or `{"site", "direction"}`; `direction` defaults to the site's +z | `"joint"` | `joint`: acts on the joints and tendons that name this drive. `site`: a force (or thrust) at a site, along `direction` in the site frame |
 | `axis`, `limit`, `dynamics` | as on a joint (§7.2); `axis` in the node frame | — | defaults for every joint this drive turns; missing `dynamics` fields are `0` |
+| `zero_offset` **E** | number, radians | `0` | default physical zero-pose rotation for revolute/continuous joints this drive turns (§7.2); a joint may override it |
 
 1. `gains` is allowed only with `position` and `velocity`.
 2. The `pneumatic`, `muscle` and `adhesion` blocks are allowed only with their control mode, where they are required.
@@ -510,7 +581,10 @@ node floats) or an anchor:
 
 1. An empty `joints` list welds the node to the world. A node type without an `anchor` feature always floats.
 2. An axis written on an anchor joint is in the world frame; one inherited from a drive is mapped from the node
-   frame at zero position.
+   frame in the reference pose before offsets. Anchor hinges use the same `zero_offset` rules as edge hinges;
+   their offsets compose in joint order about the same pivots as reported motion. The final anchor joint pivots
+   at `frame.xyz`; preceding anchor joints pivot at the world origin. For a single hinge, the offset changes
+   the node's orientation at the anchor position, without rotating that position about the world origin.
 3. Any number of nodes **may** be anchored.
 4. Where the world frame sits (the spawn pose) is not part of CDRF.
 
@@ -598,12 +672,13 @@ simulator's own default, or the value its converter picks, which the converter *
 | `parent_port` **req** | port id or `re:` pattern | — | parent ports allowed |
 | `child_port` **req** | port id or `re:` pattern | — | child ports allowed |
 | `where` | boolean expression | — | the type applies only where it is true; absent, it always applies |
-| `mate` **E** | frame | identity | the child port's frame in the parent port's frame, with every joint at 0 |
+| `mate` **E** | frame | identity | the child port's frame in the parent port's frame, with every joint's geometric motion at 0 (reported hinge coordinate `q = -zero_offset`) |
 | `joints` | list of joints (below) | `[]`: rigid | in series, parent side first |
 | `compliance.stiffness` **req** **E** | 6-vector, x y z rx ry rz | — | a spring at the mate, in the parent port frame, on the axes no joint frees |
 | `compliance.damping` **E** | 6-vector | zeros | its damper, same axes |
 | `collide` | bool | `false` | whether the parent and child nodes collide with each other |
 | `features` | name → feature (§3.3) | `{}` | the edge type's own features |
+| `tags` | list of tag names (§3.5) | `[]` | author-defined type classifications, inherited by every edge |
 | `description` | text | — | documentation |
 
 1. **An edge type is the permission**: a graph edge is valid only against its type (§10.1).
@@ -613,11 +688,13 @@ simulator's own default, or the value its converter picks, which the converter *
 **Pose.** With joints `J₁ … Jₙ` at positions `q`, the child's node frame in the parent's node frame is
 
 ```
-T = P_parent · J₁(q₁) · … · Jₙ(qₙ) · M · P_child⁻¹
+T = P_parent · J₁(q₁ + o₁) · … · Jₙ(qₙ + oₙ) · M · P_child⁻¹
 ```
 
-where `P_parent` and `P_child` are the ports and `M` the mate. Joints sit at the parent port, in series, parent side
-first; joint *k*'s axis is expressed in the frame after joints 1 … k−1.
+where `P_parent` and `P_child` are the ports and `M` the mate. For a revolute or continuous joint, `o` is its resolved
+`zero_offset`; for all other joint types, `o = 0`. Joints sit at the parent port, in series, parent side first;
+joint *k*'s declared axis is expressed in the frame after the preceding joints' motions. Offsets compose with
+the existing mate, including its translation; they do not replace it.
 
 #### Joints **E**
 
@@ -628,6 +705,7 @@ first; joint *k*'s axis is expressed in the frame after joints 1 … k−1.
 | `axis` | unit 3-vector, parent port frame | the drive's | revolute, continuous and prismatic |
 | `axes` | two unit 3-vectors, parent port frame | — | universal only, where it is required |
 | `limit` | `[lo, hi]` rad or m; spherical: the cone half-angle | the drive's | a continuous joint has none and ignores its drive's |
+| `zero_offset` **E** | number, radians; revolute and continuous only | the drive's, else `0` | positive-axis rotation of the physical pose at reported coordinate `q = 0` |
 | `dynamics.damping` | ≥ 0 | the drive's, else `0` | viscous damping |
 | `dynamics.stiffness` | ≥ 0 | the drive's, else `0` | spring toward `spring_ref` |
 | `dynamics.spring_ref` | number | the drive's, else `0` | the stiffness's rest position |
@@ -637,15 +715,22 @@ first; joint *k*'s axis is expressed in the frame after joints 1 … k−1.
 | `mujoco.solreflimit` | 2 numbers | `settings.mujoco.joint`'s, else MuJoCo's | MuJoCo only: limit reference |
 | `mujoco.solimplimit` | 3 to 5 numbers | `settings.mujoco.joint`'s, else MuJoCo's | MuJoCo only: limit impedance |
 
-1. A driven joint takes `axis`, `limit` and `dynamics` from its driver's drive, field by field, wherever it states
+1. A driven joint takes `axis`, `limit`, `zero_offset` and `dynamics` from its driver's drive, field by field, wherever it states
    none.
-2. A drive's `axis` is in its own node's frame and is mapped into the joint's frame at zero position: for a `child`
+2. A drive's `axis` is in its own node's frame and is mapped into the joint's reference frame before offsets: for a `child`
    driver by the rotation of `M · P_child⁻¹`, for a `parent` driver by the inverse rotation of `P_parent`.
 3. A revolute, continuous or prismatic joint **must** have an `axis`, and a revolute joint a `limit`: its own or its
    drive's. A `none` joint has no drive, so it states its own; it is unactuated. A drive has no `axes`, so a
    universal joint always states its own. A spherical joint needs none.
 4. A prismatic joint with no `limit` (its own or its drive's) slides without limit.
 5. The drive's actuation turns the joint.
+6. `zero_offset` changes the morphology's physical zero pose. Limits, `initial`, `spring_ref`, position targets
+   and coupling coordinates remain in reported joint coordinates, relative to that zero. It is not a sensor
+   calibration that preserves the old physical stops. An explicit joint value, including `0`, overrides its
+   drive's default. A passive hinge may set it directly. Declaring or inheriting it on another joint type is invalid.
+7. A node feature named `zero_offset` has no automatic meaning. A drive may read an ordinary feature as
+   `"zero_offset": "${zero_offset}"`; an edge joint may read `"${child.zero_offset}"` or
+   `"${parent.zero_offset}"`. Those features use the ordinary fixed/free, range/list and shared rules (§3.3).
 
 | Kind | Written as |
 |---|---|
@@ -670,6 +755,7 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
 | `kind` **req** | `coupling`, `fixed_tendon`, `spatial_tendon`, `slider_crank` | — | below |
 | `members` **req** | role → `{"node": pattern}` or `{"edge": pattern}` | — | `node` patterns select node types; `edge` patterns select edge type names |
 | `features` | name → feature (§3.3) | `{}` | the hyperedge type's own features |
+| `tags` | list of tag names (§3.5) | `[]` | author-defined type classifications, inherited by every hyperedge |
 | `description` | text | — | documentation |
 
 1. Fields are **E** and read `<role>.<f>` (§3.2).
@@ -727,34 +813,89 @@ A hyperedge spans several nodes or edges, each bound to a **role**:
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `expr` **req** | boolean expression | — | must hold |
+| `expr` **req** | Starlark expression returning bool or structured result | — | must hold |
 | `node_type` | node type name | — | checked on every node of that type; absent, once per graph |
 | `description` | text | — | documentation |
 
-A graph that breaks a constraint is invalid.
-
-A structural node-count constraint uses a separate form:
+A graph that breaks a constraint is invalid. Results must be actual bools or the structured
+result below; numbers and strings are not accepted through truthiness. `description` supplies
+the diagnostic for a false boolean result. Every imported Space's constraints also apply.
 
 ```json
-{"kind": "node_count", "types": "@parts", "min": 1, "max": 12}
+"constraints": [
+  {"expr": "len(graph.nodes('#motor')) <= 4", "description": "Motor count budget"},
+  {"expr": "sum([n.feature('cost') for n in graph.nodes()]) <= budget"},
+  {"expr": "graph.is_tree() and graph.depth() <= 4"}
+]
 ```
 
-| Field | Value | Default | Meaning |
-|---|---|---|---|
-| `kind` **req** | `node_count` | — | count matching graph nodes |
-| `types` | node-type pattern (§3.4) | all nodes | which nodes count |
-| `min`, `max` | nonnegative integers | unbounded | inclusive lower and upper bounds; at least one is required |
-| `description` | text | — | documentation |
+Starlark string literals may use single quotes inside JSON expressions. There are no special
+`node_count` or `tree_depth` declaration forms in CDRF 4.0. Costs, weights, mechanical analysis and
+other domain-specific calculations are author-defined features/functions, without built-in policy.
 
-The selector must match at least one declared type. When both bounds are present, `min` must not exceed `max`.
-Roots, caps and sensor nodes have no implicit exemptions: only the selector controls counting.
+#### Graph queries
 
-A rooted-tree depth constraint uses `{"kind": "tree_depth", "min": 0, "max": 4}`. Bounds follow the same
-nonnegative-integer rules. It requires one nonempty, connected and acyclic ordinary attachment graph; depth is
-the greatest number of attachment edges from the selected root to any node. Use the explicit root, the Space
-default, or the ordinary anchored/first-node fallback (§10). Edge direction does not change the distance.
-Hyperedges do not contribute depth and do not count as attachment branches or cycles. Without this constraint,
-CDRF still permits branches, cycles and disconnected graphs.
+| API | Meaning |
+| --- | --- |
+| `graph.nodes(pattern=None)`, `edges`, `hyperedges` | element selections, using §3.4 selectors |
+| `graph.drives(pattern=None)`, `joints` | declared drives and instantiated joints; pattern selects owning nodes; an edge joint matches either endpoint |
+| `neighbors(node)`, `degree(node)` | unique adjacent nodes; incident edge-end count, with a self-edge contributing two |
+| `components()`, `is_connected()`, `is_acyclic()`, `is_tree()`, `cycle_count()` | attachment topology; cycle count is `edges - nodes + components` |
+| `root()`, `parent(node)`, `children(node)`, `ancestors(node)`, `descendants(node, pattern=None)` | rooted relationships |
+| `subtree(node, pattern=None)`, `leaves(pattern=None)`, `depth(node=None)` | subtree including its start, rooted terminals, node depth or greatest graph depth |
+| `path_nodes(a, b)`, `path_edges(a, b)`, `distance(a, b)` | unique tree path, its edges and its edge count |
+
+Methods in the last four rows are on `graph`. Node arguments accept an element or node ID.
+Collections are unique and deterministic in declaration/traversal order. A selector that matches
+no declared type is an error; a valid type may have no graph instances. Element selections reuse
+type/group/tag ownership and import rules. An omitted selector selects all elements of that kind.
+
+Elements expose `id`, `kind`, qualified `type`, qualified `tags`, `feature(name, default=...)`,
+`has_feature(name)`, and `field(path, default=...)`. The latter lazily evaluates a declared scalar
+field, such as a drive's `effort`; it does not infer a mass or a world-space pose. Paths traverse
+object fields and numeric list indices separated by dots. Missing reads fail unless an explicit
+default is supplied. Features remain literal declarations (§3.3).
+
+Edges expose stored `parent` and `child` elements. Joints and drives expose their owning element;
+joints expose a `driver` drive or `None`. Joint queries include selected anchor joints and passive
+joints. Drives are declarations on installed nodes, independent of how many joints use them.
+Hyperedges expose `members()` as a role-to-element dictionary. Element references in diagnostics
+contain both kind and ID, avoiding node/edge ID collisions.
+
+General topology tests work on empty, disconnected and cyclic attachment multigraphs. The empty
+graph is acyclic and disconnected, and is not a tree. Rooted relationships, depth, leaves and
+unique paths require a nonempty connected acyclic attachment graph. They orient away from the
+selected root regardless of stored edge direction, with the normal selected/default/anchored/first-node
+root fallback. Ancestors and descendants exclude the starting node; node paths include both endpoints.
+Hyperedges do not add branches, attachment connections, distance, or cycles. Spatial path lengths
+and built-in force analysis are outside this API; sum declared features along paths instead.
+
+#### Structured results
+
+In a declared `.star` module:
+
+```python
+load("cdrf", "result", "violation")
+
+def finger_budget(graph, maximum):
+    failures = []
+    for finger in graph.nodes("#finger"):
+        actual = len(graph.subtree(finger, "#motor"))
+        if actual > maximum:
+            failures.append(violation(
+                message="Finger motor budget exceeded",
+                elements=[finger],
+                values={"actual": actual, "maximum": maximum},
+            ))
+    return result(violations=failures)
+```
+
+A result contains `cdrf_result: true` and a `violations` list. Each violation contains a string
+`message`, a list of `{kind, id}` element references, and a JSON object `values`. Unknown element
+references and malformed result objects fail validation. An empty violation list succeeds.
+Syntax/asset/resource/dependency errors are failures of evaluation, distinct from false constraints.
+Python `Problem.details` retains constraint, graph, offending references and measured values;
+error details instead identify the failure kind. Error text retains Starlark source locations.
 
 ---
 
@@ -830,8 +971,9 @@ A graph is valid when all of these hold; a reader **must** report every failure,
 8. every drive a joint names exists on its driver;
 9. its `root`, if given, names a node whose type has `root: true`.
 
-A space is valid when its own expressions type-check (§3.2), every pattern matches something, every referenced
-material, asset, group and drive exists, and its imports resolve.
+A space is valid when graph-independent expressions type-check at defaults (§3.2), every declaration
+pattern matches something, referenced materials/assets/groups/drives exist, module pins and source validate,
+and imports resolve. Graph-dependent expressions and selectors are checked against complete candidates.
 
 Branches, cycles and disconnected graphs are valid. A converter **may** refuse what its simulator cannot build (§11).
 
@@ -877,6 +1019,11 @@ This protects that node's boundary only: descendants may still merge into it. `t
 rigid edge; it never removes a joint, overrides sensor requirements, or overrides MJCF's `keep_bodies` option.
 All three tree converters honour this policy; it does not change the multi-joint stage layout.
 
+**Hinge zero offsets.** Revolute and continuous `zero_offset` values are included in the physical zero pose and
+joint axes before conversion, including anchors and hinges in series. VSim, MJCF and URDF write that geometry;
+reported joint coordinates still start at 0, with unchanged limits, spring references and position targets.
+Converters do not apply an additional coordinate shift or report the offset as dropped.
+
 ### 11.3 Anchors
 
 Anchor joints become joints between the world and the base (or between the world and each other anchored node, where
@@ -916,7 +1063,12 @@ The sidecar is JSON:
 | `space` | name + hash |
 | `applied` | what the runtime helper sets up |
 | `user_features` | every user feature, by element id |
+| `tags` | optional: `nodes`, `edges`, `hyperedges`, each mapping original graph-element id → sorted qualified tag names; omitted when no element has tags |
 | `report` | every emulation, drop and default used: a list of `{element, what, action}`, `action` `emulated`, `dropped` or `default` |
+
+Tags remain on original graph elements even if nodes merge into one simulator link. Equal ids in different
+element kinds remain separate. Names are qualified from the root Space, without the selector's `#` prefix.
+Tags are retained metadata, not a dropped physical capability, and do not cause strict conversion to fail.
 
 ### 11.5 VSim
 
@@ -1028,16 +1180,20 @@ Canonicalization Scheme). Derived Spaces are materialized first. Namespace decla
 nested namespace arrays and full-path keys have the same identity. Graph references hash their target names,
 not graph contents. The canonical form is the effective `space` object with:
 
-- every `description` removed, every import's `path` (it locates a space; the hash identifies it), and every
-  `root: false`;
+- every `description` removed, every import's and module's `path` (it locates a space; the hash identifies it), and every
+  `root: false`, literal `zero_offset: 0` on drives and on passive joints;
 - every other default in §13 written out explicitly (`dynamics` only on drives and on joints with driver `none`: a driven
   joint's missing fields come from its drive, so filling them would change what it means);
 - every frame's rotation written as `rpy` if it was given as `rpy`, else `quat` (no conversion).
+- each type's `tags` sorted by name; an empty list removed, so omitted and empty tags have the same identity.
 
 Only §13's defaults are written out. A default given elsewhere says what leaving the field out means, but writing it
 out gives another hash: `shared: false`, `scale: [1, 1, 1]` or an empty `features` each change it.
 
-Assets enter through their hashes in `assets`, imports through theirs. `meta` is outside the space and never
+The canonical form includes `expression_profile: "cdrf-starlark-1/starlark-pyo3-2026.1.3"`.
+Assets enter through their hashes in `assets`, imports through theirs, and modules through every
+declared content pin (including transitive dependencies). Module paths locate source without changing identity.
+The profile identifies both the runtime and bundled CDRF standard library. CDRF 4.0 hashes differ from 3.0. `meta` is outside the space and never
 hashed. Two spaces with the same canonical form are the same space.
 
 ---
@@ -1050,6 +1206,8 @@ hashed. Two spaces with the same canonical form are the same space.
 | `joints` | `[]` (rigid) |
 | `collide` | `false` |
 | node type `root` | `false` (removed, not written out) |
+| type `tags` | `[]` (removed, not written out); nonempty lists are sorted in canonical form |
+| `zero_offset` on a drive or passive hinge | `0` (removed, not written out); a driven joint inherits when absent, so an explicit joint `0` remains significant |
 | `scaling` | `none` |
 | mesh `convex` | `hull` |
 | drive `gear` | `1` |

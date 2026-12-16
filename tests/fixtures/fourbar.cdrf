@@ -1,5 +1,5 @@
 {
-  "cdrf": "3.0",
+  "cdrf": "4.0",
   "meta": {
     "description": "A four-bar linkage; the coupler has two edges into it, closing a cycle."
   },
@@ -107,7 +107,7 @@
     "fourbar": {
       "space": {
         "name": "fixtures/fourbar",
-        "hash": "sha256:537be038f46a3493331336c2aa282e846c8c4904c8b987b2d4982fe96e0e139f"
+        "hash": "sha256:31328952d5f7da2fc4ff6ebdc288896a96c429743bb105fd706ede59f8b8f510"
       },
       "nodes": {
         "g": {

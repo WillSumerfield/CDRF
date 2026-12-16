@@ -1,5 +1,5 @@
 {
-  "cdrf": "3.0",
+  "cdrf": "4.0",
   "meta": {
     "description": "A thumb added to the imported palm space."
   },
@@ -8,7 +8,7 @@
     "imports": {
       "palm": {
         "name": "fixtures/palm",
-        "hash": "sha256:ee79865f38b81fc77bb69ad80e4b6c4a6f0a617aaeed876c18fa287af2cef463",
+        "hash": "sha256:743508b6368a3fb00d6f216cad0d09e327e813e700b9db785f55b3d09cccb743",
         "path": "../palm/palm.cdrf"
       }
     },
@@ -50,7 +50,7 @@
         "child": "Thumb",
         "parent_port": "in",
         "child_port": "in",
-        "where": "parent.s > 1 || child.length > 0.02",
+        "where": "((parent.s > 1.0) or (child.length > 0.02))",
         "mate": {
           "xyz": ["${parent.s * 0.01}", 0, 0]
         },
@@ -74,7 +74,7 @@
     "robot": {
       "space": {
         "name": "fixtures/hand",
-        "hash": "sha256:c7f98977fd07bb5654569f1f71e1f43438ee45599d24b70798fc343826eec201"
+        "hash": "sha256:935929c4ac703435a79c326ea6877143a68f339f09f9e85774fb272b54248449"
       },
       "parameters": {
         "palm": [

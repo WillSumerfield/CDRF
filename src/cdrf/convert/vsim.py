@@ -21,7 +21,7 @@ from .. import inertia as M
 from ..files import ValidationError, Problem
 from ..frames import I3, Tf, matmul, transpose, rpy_matrix
 from ._common import (Out as _Out, contact_defaults, f as _f, followers, lost_collisions, mesh_path, mimic, stage,
-                      tree, v as _v)
+                      sidecar as _sidecar, tree, v as _v)
 from ..model import CDRF, VERSION
 from ..resolve import Resolved, RJoint, RNode, resolve
 
@@ -142,7 +142,8 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
                 link_xml[child] = _massless(L_(child), mass, inertia)
                 frames[child], links[child] = anchor.frame.inverse(), []
             origin = anchor.frame if last else Tf()
-            joint_xml[j.name] = _joint(j, J_(j.name), L_(at), L_(child), origin.p, origin.R, j.axis, base, led, out)
+            axis = Tf(origin.R).inverse().rotate(j.axis) if j.axis is not None else None
+            joint_xml[j.name] = _joint(j, J_(j.name), L_(at), L_(child), origin.p, origin.R, axis, base, led, out)
             joints[j.name] = (at, child)
             motor(j)
             at = child
@@ -282,9 +283,7 @@ def convert(r: Union[Resolved, CDRF], strict: bool = False, frames: str = "base"
     if sensor_xml:
         parts += ["    <forceSensor>", *ordered("sensor", sensor_xml), "    </forceSensor>"]
     parts.append("</robot>")
-    user = {k: v.user for group in (r.nodes, r.edges, r.hyperedges) for k, v in group.items() if v.user}
-    sidecar = {"cdrf": VERSION, "target": TARGET, "space": {"name": r.space[0], "hash": r.space[1]},
-               "applied": {}, "user_features": user, "report": out.report}
+    sidecar = _sidecar(r, TARGET, VERSION, out)
     return VSimBody("\n".join(parts), base.id, fixed, {n: L_(l) for n, l in link_of.items()},
                     {L_(k): v for k, v in links.items()}, {L_(k): v for k, v in shapes.items()}, sensors,
                     {J_(k): (L_(a), L_(b)) for k, (a, b) in joints.items()}, drivers, gears,
@@ -394,7 +393,7 @@ def _fixed(name: str, parent: str, child: str, p, R) -> str:
 
 def _joint(j: RJoint, name: str, parent: str, child: str, p, R, axis, driver_node: Optional[RNode], led: dict,
            out: _Out) -> str:
-    """One revolute or prismatic `<joint>` written as `name`; `axis` in the parent link's axes, `led` from
+    """One revolute or prismatic `<joint>` written as `name`; `axis` in the child link's axes, `led` from
     `followers` with leaders as written."""
     where = f"joints/{j.name}"
     if j.type not in ("revolute", "continuous", "prismatic"):

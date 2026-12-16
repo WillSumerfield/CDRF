@@ -1,5 +1,5 @@
 {
-  "cdrf": "3.0",
+  "cdrf": "4.0",
   "meta": {"description": "A planar walker space: a torso with two leg slots, knees, and flat or ball feet.",
            "license": "Apache-2.0"},
   "space": {
@@ -69,7 +69,7 @@
   },
   "graphs": {
     "walker": {
-      "space": {"name": "examples/walker", "hash": "sha256:c125faa2d46b69282052d993ebf30aa02fa1ad92a428d83eb1e3f35cec101cb8"},
+      "space": {"name": "examples/walker", "hash": "sha256:146723f6e40f18581a54cd49887bbd59467c72cbebaf4837144c6b347727eb82"},
       "parameters": {"scale": 1.0},
       "shared": {"Knee": {"radius": 0.006}},
       "nodes": {

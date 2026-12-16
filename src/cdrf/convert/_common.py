@@ -283,8 +283,13 @@ def contact_defaults(friction: Optional[dict], restitution: Optional[float], con
 def sidecar(r: Resolved, target: str, version: str, out: Out) -> dict:
     """The sidecar (SPEC §11.4); nothing is `applied` by the MJCF and URDF converters."""
     user = {k: x.user for group in (r.nodes, r.edges, r.hyperedges) for k, x in group.items() if x.user}
-    return {"cdrf": version, "target": target, "space": {"name": r.space[0], "hash": r.space[1]},
-            "applied": {}, "user_features": user, "report": out.report}
+    result = {"cdrf": version, "target": target, "space": {"name": r.space[0], "hash": r.space[1]},
+              "applied": {}, "user_features": user, "report": out.report}
+    tags = {kind: {name: sorted(x.tags) for name, x in getattr(r, kind).items() if x.tags}
+            for kind in ("nodes", "edges", "hyperedges")}
+    if any(tags.values()):
+        result["tags"] = tags
+    return result
 
 
 def axis_in_base(R, axis) -> Optional[tuple]:

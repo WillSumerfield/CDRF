@@ -21,33 +21,36 @@ expression:
 - `${…}` inside a longer string is replaced by the value's text, yielding a string (e.g. a mesh path). A number
   is written as ECMAScript writes it (`3`, not `3.0`); a bool as `true` or `false`.
 
-Grammar inside `${}`:
+CDRF 4.0 uses Starlark for every expression, including bare `where` and constraint expressions.
+The executable profile is `cdrf-starlark-1/starlark-pyo3-2026.1.3`: standard Starlark with
+floating-point numbers and the `struct` extension, plus the CDRF library below. There is no legacy evaluator.
+A 3.0 document must be migrated manually and is rejected by a 4.0 reader.
 
-```
-expr    := cond
-cond    := or ( "?" expr ":" expr )?
-or      := and ( "||" and )*
-and     := not ( "&&" not )*
-not     := "!" not | cmp
-cmp     := sum ( ( "==" | "!=" | "<" | "<=" | ">" | ">=" ) sum )?
-sum     := term ( ( "+" | "-" ) term )*
-term    := unary ( ( "*" | "/" ) unary )*
-unary   := "-" unary | power
-power   := atom ( "**" unary )?
-atom    := number | string | "true" | "false" | "pi" | name | call | "(" expr ")"
-name    := ident ( "." ident )*
-call    := func "(" expr ( "," expr )* ")"
-func    := sin cos tan asin acos atan atan2 sqrt abs min max clamp
-string  := "'" [^']* "'"
-```
+Use `True`/`False`, `and`/`or`/`not`, and `a if condition else b`. Exponentiation is `pow(a, b)`;
+`**`, `&&`, `||`, `!` and `?:` are not supported. Strings, lists, dictionaries, indexing,
+comprehensions, and ordinary Starlark truthiness follow the runtime profile. Undefined names fail
+compilation even in an untaken branch; runtime operations in untaken branches are skipped.
+Integers remain integers and `/` performs floating-point division. Physical numeric fields reject
+bools. Division by zero, math domain errors, nonfinite numeric results, and type errors are failures.
 
-1. A `name` is one token: dotted names such as `dimensions.length` take no spaces. Colon is the conditional
-   separator, as in `c ? a : b`.
-2. Numbers are IEEE doubles; `**` is right-associative.
-3. `==` and `!=` compare numbers, bools or strings; the others numbers only. `&&`, `||` and `?:` short-circuit.
-4. There are no loops, assignments or user functions, and an implementation **must not** evaluate expressions as
-   host-language code.
-5. Division by zero, a domain error or a type mismatch is an error naming the field.
+Inline fields contain one expression. Reusable functions and statement bodies live in separate
+hash-pinned `.star` modules (§4.4). Modules may define functions, construct local lists/dictionaries,
+and load declared modules. Implementations must never execute source as Python or other host code.
+
+The expression scope includes `pi`, standard Starlark built-ins (`len`, `all`, `any`, `min`, `max`,
+`sorted`, and others), and numerical helpers `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`,
+`sqrt`, `floor`, `ceil`, `exp`, `log`, `pow`, `clamp`, `sum`. `distinct`, `average`, `result` and
+`violation` are provided by the CDRF library. Modules may use `load("cdrf", "sum", "violation", ...)`.
+`clamp(x, lo, hi)` requires `lo <= hi`. `sum([])` is zero; `all([])` is true and `any([])` false.
+`min` and `max` require nonempty inputs; supply a fallback with an explicit condition. `average`
+accepts `default=...` for an empty input. Missing feature/field reads require an explicit fallback.
+
+Only explicit host capabilities are available: no Python/native imports, arbitrary filesystem/network
+access, clocks, or randomness. Authors are trusted. Application-controlled cancellation, wall-time,
+checkpoint, stack, source-size and module-count limits guard accidental runaways. Cooperative
+cancellation cannot guarantee a hard memory bound or interrupt every native allocation.
+Function recursion is allowed within those limits. Module-import cycles and lazy graph-data
+dependency cycles are rejected independently.
 
 ### 3.2 Scope
 
@@ -66,7 +69,12 @@ name as a parameter is refused, so the order never matters. Dotted names read an
 1. An expression in an edge type whose `parent` or `child` is a pattern **must** read only features that **every**
    matched type defines; otherwise the space is invalid (checked when the space is loaded, not when a graph is
    built). The same holds for hyperedge roles.
-2. No expression can read a node's position in a graph, so a type means the same thing wherever it is used.
+2. Every graph-evaluated expression may read `graph`, local module aliases and `measurements` (§9.2).
+   Geometry may depend on graph selection without resolving unrelated geometry. Explicit scalar declaration
+   reads are lazy and cached per graph; dependency cycles fail with their chain. Graph-dependent formulas
+   are deferred from default-value Space checks to candidate evaluation.
+3. `graph`, `measurements`, module aliases, `__cdrf_context__`, and implementation names beginning `_cdrf_` are reserved.
+   Imported declarations keep the graph query and module scope of their declaring Space.
 
 ### 3.3 Features
 <!-- wiki -->
@@ -117,6 +125,7 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 |---|---|
 | `"Name"`, `"alias.Name"` | that type |
 | `"@group"`, `"@alias.group"` | every pattern in that group, recursively; a group cycle is refused |
+| `"#tag"`, `"#alias.tag"` | types carrying a tag in this Space, or the named imported Space (§3.5) |
 | `"re:<regex>"` | every type whose whole name matches `<regex>` |
 | `[p, …]` | the union |
 
@@ -125,6 +134,35 @@ Wherever a field selects types (edge type ends, hyperedge members, groups, colli
 2. Regexes match names in the current space; an imported type is matched as `alias.Name`.
 3. A pattern that matches nothing is refused.
 4. Port fields take a port id or `re:<regex>` over port ids.
+
+### 3.5 Type tags
+
+Node, edge and hyperedge types may declare `tags`, a list of author-defined, case-sensitive names matching
+`[A-Za-z_][A-Za-z0-9_]*`. Names have no reserved meaning and need no central declaration. A type may carry
+several tags; duplicates are invalid. Tags belong to types only: graph elements inherit them and cannot add,
+remove or override them.
+
+```json
+"node_types": {"Motor": {"tags": ["motor", "sensor"]}, "Tip": {"tags": ["fingertip"]}},
+"parameters": {"actuators": {"type": "group", "value": ["#motor", "#vendor.motor"]}}
+```
+
+1. `#motor` matches local types with that tag, including types in local namespaces, but not imported types.
+   `#vendor.motor` matches types declared by the `vendor` import; nested imports use their full alias path.
+   A group in an imported Space resolves its tag selectors in that Space's scope.
+2. Matching is restricted to the type kind expected at the use site. `#motor` as a node selector never selects
+   an edge or hyperedge. It does not select ports, materials, parameters, drives or graph-element ids.
+3. `@motor` remains a group reference, independent of `#motor`. Groups can combine tags from several Spaces.
+   Selector lists retain union semantics: matching several selectors does not count an element several times.
+   A selector matching no declared type is invalid, even if a node-count bound is zero. A valid selector may
+   match no instances in a particular graph. No intersection, negation or tag-regex syntax is introduced.
+4. Tags are unordered membership. Omitting `tags` and writing `[]` are equivalent. Membership changes the
+   Space hash; ordering does not (§12). Tags neither create physical capabilities nor imply a counting weight.
+5. Derived Space edits follow §4.3: `set.tags` replaces the complete list, `tags: null` removes it, and later
+   overrides select the current effective tags. Imported declarations retain their existing ownership rules.
+6. Resolved graph elements expose immutable tag sets qualified from the consuming root Space, for example
+   `motor` or `vendor.motor`, without `#`. Converter sidecars preserve these tags by original element kind/id
+   (§11.4), including nodes merged into a simulator link. Tags do not alter simulator physics.
 <!-- wiki -->
 
 ## Relates To

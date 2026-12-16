@@ -18,8 +18,8 @@ r.edges["e0"].joints[0].axis     # (0, 1, 0), from the knee's drive
 1. checks the graph against its space (and the space on its own, unless `check_space=False`) and raises
    `ValidationError` listing every problem it can reach (an invalid space stops it before the graph);
 2. works out every [[Feature values|feature value]] and every [[Expressions|expression]];
-3. merges each driven joint's missing `axis`, `limit` and `dynamics` from its drive, mapping the axis into the joint
-   frame;
+3. merges each driven joint's missing `axis`, `limit`, `zero_offset` and `dynamics` from its drive, mapping the axis into the joint
+   reference frame; composes hinge offsets into the physical zero pose and transforms later joint axes accordingly;
 4. computes each body's mass, centre of mass and inertia from its shapes and materials, or takes its `inertial`
    (with [[Mass and inertia|scaling]]);
 5. resolves anchors, sites, sensors, collision groups and exclusions.
@@ -27,13 +27,22 @@ r.edges["e0"].joints[0].axis     # (0, 1, 0), from the knee's drive
 The result is a `Resolved`: `space` (name, hash), `parameters`, `materials`, `nodes`, `edges`, `hyperedges` (in
 graph order), `collision`, and `root`. `r.layout()` gives the [[Layout]].
 
+Resolved `joint.zero_offset` records the inherited or explicit angle. It is already included in `edge.zero`
+or `anchor.frame`, and preceding offsets are included in the resolved joint axes. A consumer applying reported
+joint motion must not add the offset again. `edge.mate` retains the declared reference mate.
+
+Each resolved node, edge and hyperedge also has `tags`, an immutable `frozenset` inherited from its type.
+Imported names are qualified from the root Space (`vendor.motor`); local tags remain `motor`. Tags contain
+no leading `#` and are identical in individual and batched resolution.
+
 `search=[dirs]` tells it where to look for a graph's space, or imports, by name and hash.
 
 ### Many graphs at once
 `cdrf.resolve_many(doc, names)` resolves a batch of a document's graphs together, as a search algorithm needs for a
 population. It groups the batch's elements: every node of one type, every edge of one type between two node
-groups, every hyperedge of one type and member groups. It evaluates each field once per group, with each formula
-running on numpy arrays across the group's rows.
+groups, every hyperedge of one type and member groups. CDRF 4.0 evaluates each formula in an isolated
+scalar Starlark scope per row, then stores numerical results in group arrays. Graph queries retain each
+row's own graph; the former expression vectorization is removed.
 
 ```python
 batch = cdrf.resolve_many(doc, names)   # names: graphs of doc; None for all

@@ -120,6 +120,7 @@ class RDrive:
     axis: Optional[Vec] = None
     limit: Any = None
     dynamics: dict = field(default_factory=dict)
+    zero_offset: Optional[float] = None
 
 
 @dataclass
@@ -129,11 +130,12 @@ class RJoint:
     - `name`: `e/k` for joint `k` of edge `e`, `n.anchor/k` for an anchor joint (SPEC §11.1).
     - `driver`: `(node id, drive name)` of the drive that turns it, or `None` (passive).
     - `axis` (revolute, continuous, prismatic) / `axes` (universal): unit vectors in the parent port frame (anchor
-      joints: the world frame).
+      joints: the world frame), with preceding joints' zero offsets applied.
     - `limit`: `(lo, hi)`; a cone half-angle for spherical; `None` for continuous.
     - `dynamics`: all five fields, missing ones 0.
     - `initial`: the start position, or `None`.
     - `mujoco`: its MuJoCo-only settings (SPEC §7.3), the space's `settings.mujoco.joint` under its own.
+    - `zero_offset`: hinge reference rotation in radians, already included in the edge's zero pose or anchor frame.
     """
     name: str
     type: str
@@ -144,6 +146,7 @@ class RJoint:
     dynamics: dict = field(default_factory=dict)
     initial: Any = None
     mujoco: dict = field(default_factory=dict)
+    zero_offset: float = 0.0
 
 
 @dataclass
@@ -166,7 +169,8 @@ class RSite:
 @dataclass
 class RNode:
     """One node. `features`: every feature's value; `user`: the user features among them (SPEC §3.3).
-    `merge_rigid`: the graph node's permission, else the root space default, else True (SPEC §11.2)."""
+    `merge_rigid`: the graph node's permission, else the root space default, else True (SPEC §11.2).
+    `tags`: immutable inherited type tags qualified from the root Space (SPEC §3.5)."""
     id: str
     type: str
     features: dict
@@ -177,12 +181,15 @@ class RNode:
     body: Optional[RBody]
     anchor: Optional[RAnchor]
     merge_rigid: bool = True
+    tags: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass
 class REdge:
-    """One edge. `zero`: the child's node frame in the parent's with every joint at 0 (`P_parent · M · P_child⁻¹`).
-    `compliance`: `{"stiffness": 6, "damping": 6}` or `None`."""
+    """One edge. `zero`: the child's node frame in the parent's with every reported joint coordinate at 0,
+    including hinge zero offsets. `mate` retains the declared mate transform.
+    `compliance`: `{"stiffness": 6, "damping": 6}` or `None`.
+    `tags`: immutable inherited type tags qualified from the root Space (SPEC §3.5)."""
     id: str
     type: str
     parent: str
@@ -196,6 +203,7 @@ class REdge:
     collide: bool
     features: dict
     user: dict
+    tags: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass
@@ -205,6 +213,7 @@ class RHyperedge:
     - `joints`: `[(edge id, joint index, coef)]`.
     - `route`: `[(step, node id, site id)]`, step `site` or `wrap`.
     - `crank`, `slider`: `(node id, site id)`.
+    - `tags`: immutable inherited type tags qualified from the root Space (SPEC §3.5).
     - other fields as the spec, numbers; `drive` an `RDrive` or `None`.
     """
     id: str
@@ -225,6 +234,7 @@ class RHyperedge:
     damping: Optional[float] = None
     limit: Optional[tuple] = None
     drive: Optional[RDrive] = None
+    tags: frozenset[str] = field(default_factory=frozenset)
 
 
 @dataclass
@@ -482,6 +492,33 @@ def _quat(v):
                      np.stack([2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)], -1)], -2)
 
 
+def _zero_rotation(joints: list[RJoint], terminal_position: Vec = (0.0, 0.0, 0.0)) -> Tf:
+    """Bake hinge offsets into a zero-pose rotation and the joints' axes for motion from that pose.
+
+    - `joints`: resolved joints in series; their axes are updated in place, in the common parent port/world frame.
+    - `terminal_position`: the last anchor joint's pivot; edge joints all pivot at the parent port origin.
+
+    Returns the reference rotation preceding the declared mate or anchor frame, scalar or per row.
+    """
+    rotation, position, changed = I3, terminal_position, False
+    for k, j in enumerate(joints):
+        if k == len(joints) - 1 and changed:
+            position = _mv(rotation, terminal_position)
+        axis = j.axis
+        if changed:
+            if axis is not None:
+                j.axis = _mv(rotation, axis)
+            if j.axes is not None:
+                j.axes = [_mv(rotation, a) for a in j.axes]
+        if j.type in ("revolute", "continuous") and np.any(np.asarray(j.zero_offset) != 0):
+            half = np.asarray(j.zero_offset) / 2
+            a = np.asarray(axis)
+            q = _stack([*(a[..., k] * np.sin(half) for k in range(3)), np.cos(half)])
+            rotation = _mm(rotation, _quat(q))
+            changed = True
+    return Tf(rotation, position)
+
+
 # mass properties over per-row values (Python values go through `inertia`, which they match exactly)
 
 def _np_primitive(kind: str, dims: dict, density, n: int) -> M.MassProps:
@@ -578,11 +615,16 @@ class Report:
         self.problems: list[Problem] = []
         self._seen: set = set()
         self.space_mode = space_mode
+        self.deferred_values = set()
 
     def add(self, where: str, message: str, kind: str = "rule") -> None:
         if self.space_mode and kind == "math":
             return
-        p = Problem(where, message)
+        if self.space_mode and kind == "rule" and any(
+                path == where or path.startswith(where + "/") or where.startswith(path + "/")
+                for path in self.deferred_values):
+            return  # a rule derived from unavailable graph-dependent geometry
+        p = Problem(where, message, {"kind": kind})
         if p not in self._seen:
             self._seen.add(p)
             self.problems.append(p)
@@ -612,6 +654,15 @@ class _Ev:
         """A field's value: Python, `_BAD`, or `(per-row array, bad-row mask)`."""
         if not X.is_expr(v):
             return v
+        if self.rep.space_mode:
+            try:
+                reads = X.field_names(v)
+                if any(name.split(".")[0] in getattr(self.rep, "deferred", {"graph", "measurements"}) for name in reads):
+                    self.rep.deferred_values.add(self.where + pointer(*path))
+                    return _BAD
+            except X.ExprError as e:
+                self.fail(path, str(e), e.kind)
+                return _BAD
         if self.uniform:
             try:
                 return X.value(v, self.scope)
@@ -725,6 +776,14 @@ class _Ev:
         """A bare boolean expression (`where`, constraints). Returns the rows where it is false (failures, which
         are reported, are not false)."""
         false = np.zeros(self.n, dtype=bool)
+        if self.rep.space_mode:
+            try:
+                if any(name.split(".")[0] in getattr(self.rep, "deferred", {"graph", "measurements"})
+                       for name in X.names(X.parse(text))):
+                    return false
+            except X.ExprError as e:
+                self.fail(path, str(e), e.kind)
+                return false
         if self.uniform:
             try:
                 r = X.evaluate(X.parse(text), self.scope, text)
@@ -1029,13 +1088,17 @@ class Resolver:
         return ctx.where + pointer(*parts)
 
     def scope(self, ctx: Ctx, gidx) -> dict:
-        return _take(params_scope(ctx, self.params), gidx)
+        scope = _take(params_scope(ctx, self.params), gidx)
+        if hasattr(self, "programs"):
+            contexts = [self.programs[int(g)].context(ctx) for g in gidx]
+            scope["__cdrf_context__"] = contexts[0] if len(contexts) == 1 else np.array(contexts, dtype=object)
+        return scope
 
     def material(self, qual: str) -> dict:
         """A material's numbers, Python or per graph."""
         if qual not in self._materials:
             mat, ctx = self.reg.materials[qual]
-            ev = _Ev(params_scope(ctx, self.params), self.rep, self.where(ctx, "materials", ctx.local(qual)),
+            ev = _Ev(self.scope(ctx, np.arange(len(self.glabels))), self.rep, self.where(ctx, "materials", ctx.local(qual)),
                      list(self.glabels), len(self.glabels))
             m = self._materials[qual] = {
                 "density": ev.num(mat.density, ("density",), nonneg=True),
@@ -1069,7 +1132,8 @@ class Resolver:
                    axis=ev.unit(d.axis, (*path, "axis")),
                    limit=ev.limit(d.limit, (*path, "limit"), not isinstance(d.limit, list)),
                    dynamics={k: ev.num(v, (*path, "dynamics", k)) for k, v in _present(d.dynamics).items()
-                             if v is not None})
+                             if v is not None},
+                   zero_offset=ev.num(d.zero_offset, (*path, "zero_offset")))
         if isinstance(d.transmission, str) or d.transmission is None:
             r.transmission = "joint"
         else:
@@ -1111,7 +1175,12 @@ class Resolver:
         if initial is not None:
             init = _uniform([g if g is not None else _row(init, i) for i, g in enumerate(initial)])
         mj = {**self.joint_mujoco, **(ev.obj(j.mujoco, (*path, "mujoco")) or {})}
-        return RJoint(name, t, driver, axis, axes, lim, dyn, init, mj)
+        offset = ev.num(j.zero_offset, (*path, "zero_offset"))
+        if offset is None and drive is not None:
+            offset = drive.zero_offset
+        if offset is not None and t not in ("revolute", "continuous"):
+            ev.fail((*path, "zero_offset"), "zero_offset is only valid on revolute and continuous joints")
+        return RJoint(name, t, driver, axis, axes, lim, dyn, init, mj, 0.0 if offset is None else offset)
 
     def driver(self, ev: _Ev, spec: str, path, roles: dict) -> tuple[Optional[RDrive], Any]:
         """Resolve a joint's `driver` (`role`, `role.drive` or `none`) against the nodes playing `roles`."""
@@ -1191,6 +1260,11 @@ class Resolver:
                 mat, r.material = _take(self.material(self.default_material), gidx), self.default_material
             r.density = ev.num(s.density, (*path, "density"), nonneg=True) if s.density is not None else (
                 mat or {}).get("density")
+            if ev.rep.space_mode and s.density is None and r.material is not None:
+                owner = self.reg.materials[r.material][1]
+                origin = self.where(owner, "materials", owner.local(r.material), "density")
+                if origin in ev.rep.deferred_values:
+                    ev.rep.deferred_values.add(ev.where + pointer(*path, "density"))
             r.friction = ev.obj(s.friction, (*path, "friction")) if s.friction is not None else (mat or {}).get(
                 "friction")
             r.restitution = ev.restitution(s.restitution, (*path, "restitution")) if s.restitution is not None else (
@@ -1349,7 +1423,8 @@ class Resolver:
                 ev.fail(("drives", d, "transmission", "site"), f"no site {x.transmission['site']!r}")
         body = None if nt.body is None else self.body(ev, ctx, nt.body, ("body",), gidx)
         group.user = self.reg.user_features("node", qual, nt.features)
-        group.rec = RNode(group.id, qual, {}, {}, ports, sites, drives, body, None)
+        group.rec = RNode(group.id, qual, {}, {}, ports, sites, drives, body, None,
+                          tags=frozenset(ctx.q(tag) for tag in nt.tags or ()))
         af = (nt.features or {}).get("anchor")
         if af is not None and af.type != "anchor":
             ev.fail(("features", "anchor"), "the feature `anchor` must have type anchor")
@@ -1380,7 +1455,7 @@ class Resolver:
             else:
                 d, who = self.driver(ev, j.driver, jp, {"self": node})
             joints.append(self.joint(ev, j, jp, _each(node.id, lambda i: f"{i}.anchor/{k}"), d, who, F.R, None))
-        return RAnchor(opt, F, joints)
+        return RAnchor(opt, _tf_mul(_zero_rotation(joints, F.p), Tf(F.R)), joints)
 
     # --- edges and hyperedges ---------------------------------------------------------------------------------
 
@@ -1415,8 +1490,9 @@ class Resolver:
             comp = {"stiffness": ev.vec(et.compliance.stiffness, 6, ("compliance", "stiffness")),
                     "damping": ev.vec(et.compliance.damping, 6, ("compliance", "damping"), (0.0,) * 6)}
         group.user = self.reg.user_features("edge", qual, et.features)
-        group.rec = REdge(group.id, qual, pn.id, pp, cn.id, cp, mate, joints, _tf_mul(_tf_mul(Pp, mate), _tf_inv(Pc)),
-                          comp, bool(et.collide), {}, {})
+        zero = _tf_mul(_tf_mul(Pp, _tf_mul(_zero_rotation(joints), mate)), _tf_inv(Pc))
+        group.rec = REdge(group.id, qual, pn.id, pp, cn.id, cp, mate, joints, zero,
+                          comp, bool(et.collide), {}, {}, frozenset(ctx.q(tag) for tag in et.tags or ()))
         return group
 
     def edge(self, eid: str, e: Edge, pnode: RNode, cnode: RNode, feats: dict, label: str = "") -> REdge:
@@ -1443,7 +1519,8 @@ class Resolver:
         ev = _Ev(scope, self.rep, self.where(ctx, "hyperedge_types", ctx.local(qual)), labels, len(ids))
         group.user = self.reg.user_features("hyperedge", qual, ht.features)
         mid = {role: _uniform([m.get(role) for m in members]) for role in ht.members}
-        h = RHyperedge(_uniform(ids), qual, ht.kind, {}, {}, {})
+        h = RHyperedge(_uniform(ids), qual, ht.kind, {}, {}, {},
+                       tags=frozenset(ctx.q(tag) for tag in ht.tags or ()))
 
         def site(ref: str, path):
             candidates = [(role, ref[len(role) + 1:]) for role, member in ht.members.items()
@@ -1578,30 +1655,6 @@ def graph_root(graph: Graph, reg: Registry) -> tuple[Optional[str], Optional[str
     return root, None
 
 
-def _tree_depth(graph: Graph, root: Optional[str]) -> tuple[Optional[int], Optional[str]]:
-    nodes = graph.nodes or {}
-    if not nodes or root not in nodes:
-        return None, "tree depth requires a nonempty graph with a selected root"
-    edges = graph.edges or {}
-    if len(edges) != len(nodes) - 1:
-        return None, "tree depth requires one connected, acyclic attachment graph"
-    adjacent = {nid: [] for nid in nodes}
-    for edge in edges.values():
-        if edge.parent not in adjacent or edge.child not in adjacent:
-            return None, "tree depth cannot be measured with missing attachment nodes"
-        adjacent[edge.parent].append(edge.child)
-        adjacent[edge.child].append(edge.parent)
-    seen, layer, depth = {root}, [root], 0
-    while layer:
-        next_layer = [n for p in layer for n in adjacent[p] if n not in seen]
-        seen.update(next_layer)
-        if next_layer:
-            depth += 1
-        layer = next_layer
-    if len(seen) != len(nodes):
-        return None, "tree depth requires one connected, acyclic attachment graph"
-    return depth, None
-
 
 def _graph_space(doc: CDRF, g: Graph, gw: str, search) -> tuple[Optional[CDRF], list[Problem]]:
     """The document holding graph `g`'s space (`doc` itself, or one `search` finds), and the problems finding it.
@@ -1698,9 +1751,9 @@ def _chunks(rows: dict, single: bool):
 
 
 def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iterable = (),
-                  check_space: bool = True) -> tuple[Optional[ResolvedBatch], list]:
+                  check_space: bool = True, check_constraints: bool = True) -> tuple[Optional[ResolvedBatch], list]:
     from .hashing import space_hash
-    from .validate import space_problems, structural_constraint_problems
+    from .validate import space_problems
     names = graph_names(doc, names)
     G = len(names)
     graphs: list[Graph] = [doc.graphs[n] for n in names]
@@ -1759,6 +1812,8 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
                     rep.add(w + pointer(name), f"{lab}{m}")
     params = {q: _uniform([p[q] for p in plist]) for q in reg.parameters}
     R = Resolver(reg, params, rep, glabels)
+    from .program import GraphProgram
+    R.programs = [GraphProgram(reg, graph, values) for graph, values in zip(graphs, plist)]
 
     # nodes, grouped by type
     rows: dict[str, list] = {}
@@ -1934,28 +1989,12 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
         if hyper_order[g]:
             _check_couplings({hid: grp.row(r) for hid, (grp, r) in hyper_order[g].items()}, rep, glabels[g], gw[g])
 
-    # constraints
-    for ctx in reg.ctxs:
-        for i, c in enumerate(ctx.space.constraints or []):
-            cw = ctx.where + pointer("constraints", i)
-            if c.kind in ("node_count", "tree_depth"):
-                continue
-            if c.node_type is None:
-                false = _Ev(R.scope(ctx, np.arange(G)), rep, cw, glabels, G).bare(c.expr, ("expr",))
-                for g in np.flatnonzero(false):
-                    rep.add(cw, f"{glabels[g]}constraint {c.expr!r} is false")
-                continue
-            for grp in (x for x in node_groups if x.type == ctx.q(c.node_type)):
-                labels = [f"{glabels[g]}node {nid!r}: " for g, nid in zip(grp.gidx, grp.ids)]
-                false = _Ev({**R.scope(ctx, grp.gidx), **grp.cols}, rep, cw, labels, len(grp)).bare(c.expr,
-                                                                                                   ("expr",))
-                for r in np.flatnonzero(false):
-                    rep.add(gw[grp.gidx[r]] + pointer("nodes", grp.ids[r]),
-                            f"{glabels[grp.gidx[r]]}constraint {c.expr!r} is false")
-
-    for g, graph in enumerate(graphs):
-        for problem in structural_constraint_problems(reg, graph, gw[g], glabels[g]):
-            rep.add(problem.pointer, problem.message)
+    # Every constraint uses the same graph program, including structured results.
+    from .program import constraint_problems
+    for g, program in enumerate(R.programs if check_constraints else []):
+        for problem in constraint_problems(program, gw[g], glabels[g]):
+            if problem not in rep.problems:
+                rep.problems.append(problem)
 
     # collision
     groups = {q: frozenset("world" if x == "world" else "default" if x == "default" else ctx.q(x)
@@ -1985,17 +2024,18 @@ def _resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iter
 
 
 def _resolve(doc: CDRF, name: Optional[str] = None, search: Iterable = (),
-             check_space: bool = True) -> tuple[Optional[Resolved], list]:
+             check_space: bool = True, check_constraints: bool = True) -> tuple[Optional[Resolved], list]:
     if name is None:
         names = graph_names(doc)
         if len(names) != 1:
             raise ValueError(f"the document has {len(names)} graphs; name the one to resolve")
         name = names[0]
-    b, problems = _resolve_many(doc, [name], search, check_space)
+    b, problems = _resolve_many(doc, [name], search, check_space, check_constraints)
     return (None if b is None else b[0]), problems
 
 
-def resolve(doc: CDRF, name: Optional[str] = None, search: Iterable = (), check_space: bool = True) -> Resolved:
+def resolve(doc: CDRF, name: Optional[str] = None, search: Iterable = (), check_space: bool = True,
+            *, check_constraints: bool = True) -> Resolved:
     """Validate one of `doc`'s graphs against its space and resolve it to numbers.
 
     - `doc`: a document with graphs (and their space, or `graph.space` refs that `search` or `path` finds).
@@ -2003,26 +2043,28 @@ def resolve(doc: CDRF, name: Optional[str] = None, search: Iterable = (), check_
     - `search`: directories to look in for spaces by name and hash (imports, and the graph's space).
     - `check_space`: also check the space on its own (SPEC §10.1, last paragraph). A caller resolving many graphs
       of one space it has already checked may skip it.
+    - `check_constraints`: evaluate declared Space constraints (default True). False supports geometric
+      queries of complete candidates that violate budgets; all physical/domain checks still apply.
 
     Raises `ValidationError` listing every problem.
     """
-    r, problems = _resolve(doc, name, search, check_space)
+    r, problems = _resolve(doc, name, search, check_space, check_constraints)
     if problems:
         raise ValidationError(source_problems(doc, problems))
     return r
 
 
 def resolve_many(doc: CDRF, names: Optional[Iterable[str]] = None, search: Iterable = (),
-                 check_space: bool = True) -> ResolvedBatch:
-    """Validate and resolve many of `doc`'s graphs, all of one space, together: each formula is evaluated once
-    per group of elements across the batch, as numpy arrays. `batch[i]` is graph `names[i]`.
+                 check_space: bool = True, *, check_constraints: bool = True) -> ResolvedBatch:
+    """Validate and resolve many of `doc`'s graphs, all of one space, together. Formula execution
+    uses isolated scalar Starlark scopes per row; resolved numeric results are stored as numpy arrays. `batch[i]` is graph `names[i]`.
 
     - `names`: the graphs, in batch order; `None` for all of them.
     - `search`, `check_space`: as `resolve`.
 
     Raises `ValidationError` listing every problem, each headed `graph '<name>':`.
     """
-    b, problems = _resolve_many(doc, names, search, check_space)
+    b, problems = _resolve_many(doc, names, search, check_space, check_constraints)
     if problems:
         raise ValidationError(source_problems(doc, problems))
     return b

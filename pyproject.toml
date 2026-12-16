@@ -10,7 +10,7 @@ readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-dependencies = ["jsonschema>=4.18", "rfc8785>=0.1.4", "trimesh>=4", "scipy>=1.10", "numpy>=1.24"]
+dependencies = ["jsonschema>=4.18", "rfc8785>=0.1.4", "trimesh>=4", "scipy>=1.10", "numpy>=1.24", "starlark-pyo3==2026.1.3"]
 
 [project.optional-dependencies]
 # `cdrf.importers.mjcf` reads robots through MuJoCo's own compiler.
@@ -26,7 +26,7 @@ dev = ["pytest>=8", "mujoco>=3.2"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-cdrf = ["schema/*.json"]
+cdrf = ["schema/*.json", "*.star"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

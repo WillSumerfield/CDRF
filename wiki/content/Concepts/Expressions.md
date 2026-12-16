@@ -21,22 +21,22 @@ Change one knee's `length` and its port, shape and mass all follow.
 - **Two forms.** A string that is exactly `"${…}"` gives the value itself (a number stays a number). `${…}` inside a
   longer string gives text, e.g. `"meshes/finger_${size}.stl"`. Numbers are written as JavaScript writes them (`3`,
   not `3.0`).
-- **The language.** Arithmetic `+ - * / **`, comparisons, `&& || !`, `c ? a : b`, `pi`, strings in single quotes,
-  and the functions `sin cos tan asin acos atan atan2 sqrt abs min max clamp`.
-- **What a name reads.** A bare name is the element's own feature, else a space [[Parameters|parameter]]. In an
-  edge type, `parent.length` and `child.length` read the two nodes; in a hyperedge type, `<role>.<f>`. An imported
-  parameter is `alias.name`.
-- **What it can't read.** Anything about where a node sits in a robot. A type means the same thing wherever it is
-  used.
+- **The language.** Standard Starlark with floating-point math, `True`/`False`, `and`/`or`/`not`,
+  `a if condition else b`, and `pow(a, b)`. It supports lists, dictionaries and comprehensions.
+- **Functions.** Put reusable functions in separate hash-pinned `.star` modules declared in `space.modules`.
+  Reference them as `rules.function(...)`; `load` resolves declared logical module aliases.
+- **Scope.** Own features and parameters retain their names. Edges also read `parent.length` and
+  `child.length`; hyperedges read member roles; imported parameters use their qualified aliases.
+- **Graph data.** `graph.nodes("#motor")` and other queries can drive both constraints and geometry.
+  Explicit feature/declaration reads are lazy; cycles report a dependency chain.
 
 ## Rules
-- No loops, assignments or user functions, and an implementation must never run an expression as host-language code
-  (no `eval`).
-- Names take no spaces: `parent.length`, not `parent . length`. Namespaces and imports use full dot paths.
-  A colon separates conditional branches: `c ? a : b`.
-- Division by zero, a domain error (`sqrt(-1)`) or a type mismatch is an error naming the field.
-- In an edge type whose end is a [[Patterns|pattern]], read only features every matched type defines. This is
-  checked when the space loads.
+- CDRF 4.0 is a clean language break: legacy operators and 3.0 documents are rejected.
+- Source never executes as Python. Only explicit capabilities are available, with no arbitrary I/O or imports.
+- Authors are trusted; application cancellation and resource limits guard accidental runaways.
+- Missing reads, division by zero, domain and type errors identify the formula. Use explicit fallbacks
+  for optional features and empty aggregates.
+- Features remain literal inputs; functions and measurements contain reusable calculations.
 
 ## Reference
 - [[Reference/02 Values#3.1 Expressions|§3.1 Expressions]]: the grammar
@@ -47,4 +47,4 @@ Change one knee's `length` and its port, shape and mass all follow.
 - [[Features]]: what expressions read
 - [[Where]]: boolean expressions on edge types
 - [[Resolve]]: where every expression is worked out
-- [[Expressions are not code]]: why the language is so small
+- [[Expressions are not code]]: the runtime capability boundary

@@ -34,7 +34,9 @@ What this is → [[Concepts/Space/index|Space]]
 | `hyperedge_types` | name → hyperedge type (§8) | `{}` | couplings, tendons, linkages |
 | `collision` | groups and exclusions (§9.1) | — | which parts collide |
 | `constraints` | list (§9.2) | `[]` | rules every graph keeps |
-| `assets` | path → hash (§4.2) | `{}` | every file the space uses |
+| `assets` | path → hash (§4.2) | `{}` | mesh and other non-module assets |
+| `modules` | alias → `{path, hash}` (§4.4) | `{}` | pinned Starlark modules |
+| `measurements` | name → `module.function` (§4.4) | `{}` | reusable graph functions |
 
 1. Every space is identified by its name together with its hash (§12). Names have no reserved application meaning.
 2. `config` records setup metadata and does not replace the stored space.
@@ -118,6 +120,33 @@ A Space may inherit another Space by name and hash, with an optional source path
 
 
 ---
+
+### 4.4 Starlark modules and measurements
+
+```json
+"modules": {"rules": {"path": "formulas/rules.star", "hash": "sha256:…"}},
+"measurements": {"total_cost": "rules.total_cost"}
+```
+
+Both `path` and `hash` are required. Paths are relative asset paths with no parent traversal;
+source files use `.star`. Hashes are SHA-256 of the exact UTF-8 bytes, including whitespace and
+line endings. A missing module, invalid UTF-8, hash mismatch, syntax error, undeclared load or
+import cycle fails loading. Source changes require a new pin. Module aliases and measurement
+names are simple Starlark identifiers; `cdrf` is reserved for the bundled standard library.
+
+`load("rules", "function")` uses a logical declared alias, never a filesystem or Python import.
+Every transitive dependency must be declared in the same owning Space's `modules` map. Modules
+initialize independently of graphs. Their public top-level function and assignment declarations
+are available through `rules.function` in expressions. Loaded imports can be re-exported by an
+explicit assignment. Module names belong to their declaring Space, including imported Spaces.
+
+Measurements name exported functions, with `graph` as the explicit first argument and any
+additional arguments afterward. Functions compose by ordinary Starlark calls and declared loads.
+For example, `measurements.total_cost(graph) <= budget` calls the same function exposed through
+the Python measurement query API. Measurement output must cross the JSON-compatible value boundary.
+The Python query caches identical named queries within an evaluation; graph declaration reads are
+cached independently. Module assets are copied on save and retain source ownership through derivation,
+like mesh assets. They need no duplicate entry in `assets`.
 
 ## 5. Parameters
 <!-- wiki -->

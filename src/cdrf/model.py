@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Optional, Union
 
-VERSION = "3.0"
+VERSION = "4.0"
 Num = Any  # a number or an expression string
 Pattern = Union[str, list]  # SPEC §3.4
 
@@ -60,6 +60,7 @@ class Joint:
     dynamics: Optional[Dynamics] = None
     initial: Any = None
     mujoco: Optional[MujocoJoint] = None
+    zero_offset: Num = None
 
 
 @dataclass(frozen=True)
@@ -139,6 +140,7 @@ class Drive:
     axis: Optional[list] = None
     limit: Any = None
     dynamics: Optional[Dynamics] = None
+    zero_offset: Num = None
 
 
 @dataclass(frozen=True)
@@ -342,6 +344,7 @@ class NodeType:
     drives: Optional[dict[str, Drive]] = None
     root: Optional[bool] = None
     description: Optional[str] = None
+    tags: Optional[list[str]] = None
 
 
 @dataclass(frozen=True)
@@ -363,6 +366,7 @@ class EdgeType:
     collide: Optional[bool] = None
     features: Optional[dict[str, Feature]] = None
     description: Optional[str] = None
+    tags: Optional[list[str]] = None
 
 
 @dataclass(frozen=True)
@@ -402,6 +406,7 @@ class HyperedgeType:
     drive: Optional[Drive] = None
     features: Optional[dict[str, Feature]] = None
     description: Optional[str] = None
+    tags: Optional[list[str]] = None
 
 
 @dataclass(frozen=True)
@@ -450,10 +455,13 @@ class Constraint:
     expr: Optional[str] = None
     node_type: Optional[str] = None
     description: Optional[str] = None
-    kind: Optional[str] = None
-    types: Optional[Pattern] = None
-    min: Optional[int] = None
-    max: Optional[int] = None
+
+
+
+@dataclass(frozen=True)
+class ScriptModule:
+    path: str
+    hash: str
 
 
 @dataclass(frozen=True)
@@ -472,6 +480,8 @@ class Space:
     assets: Optional[dict[str, str]] = None
     default_root: Optional[str] = None
     asset_sources: Optional[dict] = field(default=None, compare=False, metadata={"json": False})
+    modules: Optional[dict[str, ScriptModule]] = None
+    measurements: Optional[dict[str, str]] = None
 
 
 @dataclass(frozen=True)

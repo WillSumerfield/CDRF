@@ -37,6 +37,7 @@ mjcf.save(mjcf.convert(r), "out/walker.xml") # file + meshes + sidecar
 | `cdrf.resolve(doc, name=None, search=(), check_space=True)` | graph `name` (default: the only one) as a `Resolved`: see [[Resolve]] |
 | `cdrf.resolve_many(doc, names=None, search=(), check_space=True)` | a `ResolvedBatch` of `doc`'s graphs `names` (default: all); `batch[i]` is graph `names[i]` as a `Resolved`: see [[Resolve]] |
 | `Resolved.layout()` | the tree: see [[Layout]] |
+| `resolved.nodes[id].tags`, `.edges[id].tags`, `.hyperedges[id].tags` | inherited, immutable `frozenset` of qualified type tags; local `motor`, imported `vendor.motor` |
 | `cdrf.convert.<vsim\|mjcf\|urdf>.convert(doc_or_resolved, strict=False)` (a doc must hold one graph) | a body object with the file text and its sidecar; VSim also takes `frames="base"\|"joint"`, and `names=` / `order=` callables that rename and sort its elements |
 | `cdrf.convert.<…>.save(body, path)` | write the file and `<path>.json`; MJCF and URDF also copy meshes beside it |
 
@@ -45,6 +46,21 @@ Import a converter before using it: `from cdrf.convert import vsim`.
 Every edit returns a new document and leaves the old one as it was: a space edit makes a new space, re-hashed, and re-points every graph the document holds.
 
 `search` is a list of directories where spaces (a graph's, or imports) are found by name and hash.
+
+Type tags use the existing type-pattern machinery; no counting or traversal helper is required:
+
+```python
+registry = cdrf.load(doc.space, doc.base)
+motor_types = registry.match(registry.root, "#motor", "node", "/selection")
+r = cdrf.resolve(doc)
+motor_nodes = [node for node in r.nodes.values() if node.type in motor_types]
+tags = r.nodes[motor_nodes[0].id].tags if motor_nodes else frozenset()
+```
+
+`Registry.match` records invalid/empty selections in `registry.problems`. Prefer a Space expression constraint such as
+`len(graph.nodes("#motor")) <= 4` when counting defines graph validity. To edit tags, replace the type with
+`dataclasses.replace(type_declaration, tags=[...])` through the ordinary `doc.with_node_type`/edge/hyperedge
+methods, or use a Derived Space override. Simulator sidecars retain tags; physics files are unaffected.
 
 ## Rules
 From the folder holding the package's `pyproject.toml`:
@@ -55,3 +71,22 @@ From the folder holding the package's `pyproject.toml`:
 - [[Guides/index|Guides]]: parent
 - [[Pipeline/index|Pipeline]]: what each call does
 - [[Command line]]: the same steps as commands
+
+## Measurements and evaluation limits
+
+```python
+values = cdrf.measurements(doc, "total_cost")  # graph name -> measurement name -> value
+scaled = cdrf.measurements(doc, "scaled_cost", args=(2,))
+with cdrf.evaluation_limits(cdrf.EvaluationLimits(seconds=30, checkpoints=20000), cancelled=cancelled):
+    resolved = cdrf.resolve_many(doc)
+```
+
+`Problem.details` retains structured constraint diagnostics. Starlark executes per row; batches
+retain numeric array storage and scalar parity, without the former expression vectorization.
+Limits belong to the application and are scoped to its thread/async context. The binding exposes
+cooperative cancellation and stack limits, not a hard memory ceiling.
+
+Geometry-only consumers may use `cdrf.resolve(doc, check_constraints=False)` or the equivalent
+batch option to inspect complete candidates that violate declared budgets. This skips only
+Space constraints, preserving type, domain, attachment and physical validation. Normal resolve,
+validation and conversion continue to enforce constraints by default.

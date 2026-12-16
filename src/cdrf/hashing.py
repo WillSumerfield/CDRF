@@ -31,9 +31,13 @@ def _joint(j):
         j["driver"] += ".main"
     if j["driver"] == "none":  # a driven joint inherits missing dynamics from its drive, so only `none` fills
         j["dynamics"] = _dynamics(j.get("dynamics"))
+        if j.get("zero_offset") == 0:
+            j.pop("zero_offset")
 
 
 def _drive(d):
+    if d.get("zero_offset") == 0:
+        d.pop("zero_offset")
     d.setdefault("gear", 1)
     d.setdefault("time_constant", 0)
     d.setdefault("transmission", "joint")
@@ -51,14 +55,26 @@ def _features(fs):
                         _joint(j)
 
 
+def _tags(t):
+    if t.get("tags"):
+        t["tags"] = sorted(t["tags"])
+    else:
+        t.pop("tags", None)
+
+
 def canonical(space: Space) -> dict:
     """The canonical form of `space`: every `description` and import `path` removed, every SPEC §13 default written
     out."""
     s = copy.deepcopy(encode(space, namespaces=False))
+    from .starlark_runtime import PROFILE
+    s["expression_profile"] = PROFILE
+    for module in (s.get("modules") or {}).values():
+        module.pop("path", None)
     for ref in (s.get("imports") or {}).values():
         ref.pop("path", None)  # where an import lives is not what it is
     _features(s.get("parameters"))
     for nt in (s.get("node_types") or {}).values():
+        _tags(nt)
         nt.pop("description", None)
         if nt.get("root") is False:  # the default; dropped, not written out, so flagless spaces keep their hash
             del nt["root"]
@@ -84,6 +100,7 @@ def canonical(space: Space) -> dict:
         for d in (nt.get("drives") or {}).values():
             _drive(d)
     for et in (s.get("edge_types") or {}).values():
+        _tags(et)
         et.pop("description", None)
         _features(et.get("features"))
         et["mate"] = _frame(et.get("mate"))
@@ -92,6 +109,7 @@ def canonical(space: Space) -> dict:
             _joint(j)
         et.setdefault("collide", False)
     for ht in (s.get("hyperedge_types") or {}).values():
+        _tags(ht)
         ht.pop("description", None)
         _features(ht.get("features"))
         if ht["kind"] == "coupling":

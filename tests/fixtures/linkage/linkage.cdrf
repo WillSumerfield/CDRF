@@ -1,5 +1,5 @@
 {
-  "cdrf": "3.0",
+  "cdrf": "4.0",
   "meta": {
     "description": "Tendon, slider-crank and deformables (the deformables format-only in 1.0)."
   },
@@ -152,7 +152,7 @@
     "linkage": {
       "space": {
         "name": "fixtures/linkage",
-        "hash": "sha256:4f9c3114a24aa54c3e4b2cdf602406a609f616f8cc85062001dc63a0185d2332"
+        "hash": "sha256:a4a2e45457a1b32b974af081bb4a78e3d8fed6b1ed6f933645f78abd6120352f"
       },
       "nodes": {
         "a0": {

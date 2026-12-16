@@ -85,8 +85,9 @@ A graph is valid when all of these hold; a reader **must** report every failure,
 8. every drive a joint names exists on its driver;
 9. its `root`, if given, names a node whose type has `root: true`.
 
-A space is valid when its own expressions type-check (§3.2), every pattern matches something, every referenced
-material, asset, group and drive exists, and its imports resolve.
+A space is valid when graph-independent expressions type-check at defaults (§3.2), every declaration
+pattern matches something, referenced materials/assets/groups/drives exist, module pins and source validate,
+and imports resolve. Graph-dependent expressions and selectors are checked against complete candidates.
 
 Branches, cycles and disconnected graphs are valid. A converter **may** refuse what its simulator cannot build (§11).
 <!-- wiki -->

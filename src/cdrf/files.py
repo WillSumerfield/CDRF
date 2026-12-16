@@ -9,7 +9,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Union
 
-from .model import CDRF, NamedMap, decode, encode
+from .model import CDRF, NamedMap, VERSION, decode, encode
 
 SCHEMA = Path(__file__).parent / "schema" / "cdrf.schema.json"
 
@@ -17,9 +17,10 @@ SCHEMA = Path(__file__).parent / "schema" / "cdrf.schema.json"
 class Problem(str):
     """One failure: a message, with `pointer` the JSON Pointer (RFC 6901) of the offending value."""
 
-    def __new__(cls, pointer: str, message: str):
+    def __new__(cls, pointer: str, message: str, details=None):
         self = super().__new__(cls, f"{pointer or '/'}: {message}")
         self.pointer, self.message = pointer, message
+        self.details = details
         return self
 
 
@@ -58,7 +59,7 @@ def source_problems(doc: CDRF, problems) -> list[Problem]:
                 value = value[int(name)]
             else:
                 value = None
-        out.append(Problem(pointer(*path), problem.message))
+        out.append(Problem(pointer(*path), problem.message, problem.details))
     return out
 
 
@@ -100,6 +101,8 @@ def read(source: Union[str, Path, dict], schema: bool = True, search=()) -> CDRF
             path = Path(source)
             text, base = path.read_text(encoding="utf-8"), path.resolve().parent
         data = json.loads(text)
+    if data.get("cdrf") != VERSION:
+        raise ValidationError([Problem("/cdrf", f"expected CDRF {VERSION}, got {data.get('cdrf')!r}")])
     problems = schema_problems(data) if schema else []
     if problems:
         raise ValidationError(problems)
@@ -147,11 +150,11 @@ def save(doc: CDRF, path: Union[str, Path]) -> None:
                 if ref.path is not None else ref for name, ref in doc.space.imports.items()}
         output = dataclasses.replace(doc, space=dataclasses.replace(doc.space, imports=refs))
     path.write_text(write(output), encoding="utf-8")
-    if doc.space is None or not doc.space.assets:
+    if doc.space is None:
         return
     from .space import Ctx
     ctx, dst = Ctx(doc.space, "", "/space", doc.base), destination
-    for rel in doc.space.assets:
+    for rel in dict.fromkeys([*(doc.space.assets or {}), *(m.path for m in (doc.space.modules or {}).values())]):
         origin = ctx.asset_base(rel)
         if origin is None:
             continue

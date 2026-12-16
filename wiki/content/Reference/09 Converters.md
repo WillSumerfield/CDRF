@@ -56,6 +56,11 @@ This protects that node's boundary only: descendants may still merge into it. `t
 rigid edge; it never removes a joint, overrides sensor requirements, or overrides MJCF's `keep_bodies` option.
 All three tree converters honour this policy; it does not change the multi-joint stage layout.
 
+**Hinge zero offsets.** Revolute and continuous `zero_offset` values are included in the physical zero pose and
+joint axes before conversion, including anchors and hinges in series. VSim, MJCF and URDF write that geometry;
+reported joint coordinates still start at 0, with unchanged limits, spring references and position targets.
+Converters do not apply an additional coordinate shift or report the offset as dropped.
+
 ### 11.3 Anchors
 <!-- wiki -->
 What this is → [[Anchors]]
@@ -101,7 +106,12 @@ The sidecar is JSON:
 | `space` | name + hash |
 | `applied` | what the runtime helper sets up |
 | `user_features` | every user feature, by element id |
+| `tags` | optional: `nodes`, `edges`, `hyperedges`, each mapping original graph-element id → sorted qualified tag names; omitted when no element has tags |
 | `report` | every emulation, drop and default used: a list of `{element, what, action}`, `action` `emulated`, `dropped` or `default` |
+
+Tags remain on original graph elements even if nodes merge into one simulator link. Equal ids in different
+element kinds remain separate. Names are qualified from the root Space, without the selector's `#` prefix.
+Tags are retained metadata, not a dropped physical capability, and do not cause strict conversion to fail.
 
 ### 11.5 VSim
 <!-- wiki -->

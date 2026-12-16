@@ -137,7 +137,7 @@ def test_collision_groups(gripper):
 def test_user_and_simulator_features(walker):
     walker["space"]["node_types"]["Knee"]["features"].update(
         part_no={"type": "string", "value": "K-12"}, **{"vsim.rest_offset": {"type": "real", "value": 0.001}})
-    walker["graphs"]["walker"]["space"]["hash"] = cdrf.space_hash(cdrf.read({"cdrf": "3.0", "space": walker["space"]}).space)
+    walker["graphs"]["walker"]["space"]["hash"] = cdrf.space_hash(cdrf.read({"cdrf": "4.0", "space": walker["space"]}).space)
     n = cdrf.resolve(cdrf.read(walker)).nodes["l0"]
     assert n.user == {"part_no": "K-12"} and n.features["vsim.rest_offset"] == 0.001
     assert "length" in n.features and "length" not in n.user
@@ -215,6 +215,6 @@ def test_a_bad_root_is_refused(root, match):
 
 def test_root_false_keeps_the_hash():
     from cdrf_testutil import arm_space
-    plain = cdrf.read({"cdrf": "3.0", "space": arm_space()}).space
-    flagged = cdrf.read({"cdrf": "3.0", "space": arm_space(root=False)}).space
+    plain = cdrf.read({"cdrf": "4.0", "space": arm_space()}).space
+    flagged = cdrf.read({"cdrf": "4.0", "space": arm_space(root=False)}).space
     assert cdrf.space_hash(plain) == cdrf.space_hash(flagged)

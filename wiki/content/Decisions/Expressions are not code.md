@@ -2,17 +2,13 @@
 title: Expressions are not code
 tags: [leaf]
 ---
-## Summary
-[[Expressions]] are a tiny language of arithmetic, comparisons and a few functions. An implementation must never run
-them as Python or JavaScript.
+## Decision in CDRF 4.0
+Expressions use Starlark, including reusable functions in hash-pinned `.star` files. CDRF does
+not execute source as Python. The old custom arithmetic grammar is removed.
 
-## Details
-- **Why.** A `.cdrf` file from a stranger must be safe to open. With no loops, assignments or calls out, an
-  expression can't do anything but compute a value.
-- **Why so small.** Every reader in every language must give the same number. The grammar uses only what Python
-  and JavaScript agree on, including the regex syntax in [[Patterns]].
-- Borrowed from xacro's `${}`.
+Authors are trusted. The host supplies graph queries and numerical helpers, and permits only
+declared module loads. Filesystem/network access, native/Python imports, clocks and randomness
+are unavailable. Cooperative cancellation and application limits guard accidental runaways;
+this is not hostile-code isolation or a hard memory sandbox.
 
-## Relates To
-- [[Decisions/index|Decisions]]: parent
-- [[Expressions]]: the language
+See [[Expressions]] and [[Reference/02 Values|the language profile]].

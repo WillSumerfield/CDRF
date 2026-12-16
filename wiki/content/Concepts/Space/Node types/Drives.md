@@ -22,7 +22,7 @@ wherever it goes.
   and `adhesion` (pulls the part's shapes onto whatever they touch).
 - **Scaling.** `gear` turns an action `u` into `gear·u` N·m or N. `action_range` clips the action; `effort` and
   `velocity` cap force and speed; `time_constant` adds a first-order lag.
-- **Joint defaults.** `axis`, `limit` and `dynamics` on a drive are defaults for every joint it turns. That's why the
+- **Joint defaults.** `axis`, `limit`, `zero_offset` and `dynamics` on a drive are defaults for every joint it turns. That's why the
   walker's edge types write no axis: the knee's drive supplies `[0, 1, 0]`. A drive's `axis` is in its node's frame.
 - **Which drive.** A joint with `driver: "child"` uses the child's `main`; `child.<name>` picks another.
 - **Transmission.** By default a drive acts on the joints (and tendons) that name it. With
@@ -33,6 +33,16 @@ wherever it goes.
   mode, where they are required.
 - An `adhesion` or site-transmission drive acts on its own node, and no joint may name it.
 - A drive a joint names must exist on its driver.
+- `zero_offset` is for revolute and continuous joints only. It can read a normal node feature of any name;
+  naming a feature `zero_offset` alone does nothing. An explicit joint value overrides the drive's, including 0.
+
+For example, a node type can declare selectable physical zero poses and wire them to its drive:
+
+```json
+"features": {"zero_offset": {"type": "real", "values": [-0.3, 0, 0.3], "default": 0, "unit": "rad"}},
+"drives": {"main": {"control": "torque", "axis": [0, 0, 1], "limit": [-1, 1],
+                    "zero_offset": "${zero_offset}"}}
+```
 
 ## In simulators
 | | VSim | MJCF | URDF |

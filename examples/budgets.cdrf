@@ -1,0 +1,112 @@
+{
+  "cdrf": "4.0",
+  "space": {
+    "name": "examples/budgets",
+    "parameters": {
+      "cost_limit": {
+        "type": "real",
+        "default": 12
+      },
+      "branch_limit": {
+        "type": "real",
+        "default": 6
+      }
+    },
+    "node_types": {
+      "Palm": {
+        "features": {
+          "cost": {
+            "type": "real",
+            "value": 2
+          }
+        },
+        "ports": {
+          "left": {},
+          "right": {}
+        },
+        "root": true
+      },
+      "Finger": {
+        "features": {
+          "cost": {
+            "type": "real",
+            "default": 5
+          },
+          "weight": {
+            "type": "real",
+            "default": 0.1
+          }
+        },
+        "ports": {
+          "in": {}
+        },
+        "tags": ["finger"]
+      }
+    },
+    "edge_types": {
+      "finger": {
+        "parent": "Palm",
+        "child": "Finger",
+        "parent_port": "re:.*",
+        "child_port": "in"
+      }
+    },
+    "constraints": [
+      {
+        "expr": "rules.check_budgets(graph, cost_limit, branch_limit)"
+      },
+      {
+        "expr": "graph.is_tree() and graph.depth() <= 2"
+      },
+      {
+        "expr": "len(graph.nodes(\"#finger\")) / len(graph.nodes()) >= 0.5"
+      }
+    ],
+    "modules": {
+      "rules": {
+        "path": "formulas/budgets.star",
+        "hash": "sha256:34a2b7ff9384dad4c90ce675e58d4231c792885dbd44c32123bd867699a0f9a1"
+      }
+    },
+    "measurements": {
+      "total_cost": "rules.total_cost",
+      "branch_cost": "rules.branch_cost"
+    }
+  },
+  "graphs": {
+    "hand": {
+      "space": {
+        "name": "examples/budgets",
+        "hash": "sha256:c7fcfcfefbb78e5bb59a4df68f4638f50308e30d1c3e8651fa4eef3fe854c872"
+      },
+      "root": "palm",
+      "nodes": {
+        "palm": {
+          "type": "Palm"
+        },
+        "left": {
+          "type": "Finger"
+        },
+        "right": {
+          "type": "Finger"
+        }
+      },
+      "edges": {
+        "left": {
+          "type": "finger",
+          "parent": "palm",
+          "child": "left",
+          "parent_port": "left",
+          "child_port": "in"
+        },
+        "right": {
+          "type": "finger",
+          "parent": "palm",
+          "child": "right",
+          "parent_port": "right",
+          "child_port": "in"
+        }
+      }
+    }
+  }
+}

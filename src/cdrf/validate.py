@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import itertools
+import keyword
 from pathlib import Path
 from typing import Iterable, Optional
 
 from .files import Problem, ValidationError, pointer, source_problems
 from .model import CDRF, Edge
-from .resolve import (Report, Resolver, _Ev, _port_matches, _resolve_many, _tree_depth, domain_problem, feature_values, graph_root, params_scope,
+from .resolve import (Report, Resolver, _Ev, _port_matches, _resolve_many, domain_problem, feature_values, graph_root, params_scope,
                       sha256_file)
 from .space import Registry, load
 
@@ -18,6 +19,14 @@ def _feature_problems(reg: Registry, rep: Report) -> None:
     for ctx in reg.ctxs:
         s = ctx.space
         visible = {l for q in reg.parameters if (l := ctx.local(q)) is not None}
+        reserved = {"graph", "measurements", "__cdrf_context__", *(s.modules or {})}
+        for name in visible:
+            root = name.split(".")[0]
+            if root in reserved or root.startswith("_cdrf_") or any(keyword.iskeyword(p) for p in name.split(".")):
+                rep.add(ctx.where + pointer("parameters", name), f"reserved expression name {name!r}")
+        for name in s.modules or {}:
+            if name in {"cdrf", "graph", "measurements", "__cdrf_context__"} or name.startswith("_cdrf_") or keyword.iskeyword(name):
+                rep.add(ctx.where + pointer("modules", name), f"reserved module name {name!r}")
         for name, f in (s.parameters or {}).items():
             if f.type not in ("group", "node_type", "graph") and (m := domain_problem(f, f.value if f.fixed else f.default)):
                 rep.add(ctx.where + pointer("parameters", name), m)
@@ -38,6 +47,8 @@ def _feature_problems(reg: Registry, rep: Report) -> None:
                         rep.add(ctx.where + pointer(kind, tname), f"ambiguous expression name {name!r}")
                 for name, f in (t.features or {}).items():
                     w = ctx.where + pointer(kind, tname, "features", name)
+                    if name.split(".")[0] in reserved or name.startswith("_cdrf_") or any(keyword.iskeyword(p) for p in name.split(".")):
+                        rep.add(w, f"reserved expression name {name!r}")
                     if name in visible:
                         rep.add(w, f"feature {name!r} shadows the parameter of that name")
                     if (f.type == "anchor") != (name == "anchor") or (name == "anchor" and kind != "node_types"):
@@ -48,6 +59,16 @@ def _feature_problems(reg: Registry, rep: Report) -> None:
 
 def _asset_problems(reg: Registry, rep: Report) -> None:
     for ctx in reg.ctxs:
+        if ctx.space.modules or ctx.space.measurements:
+            from .program import GraphProgram
+            from .model import Graph, SpaceRef
+            from .starlark_runtime import StarlarkError
+            try:
+                context = GraphProgram(reg, Graph(SpaceRef(reg.root.space.name, reg.hash))).context(ctx)
+                for name in ctx.space.modules or {}:
+                    context.execution._load(name)
+            except (StarlarkError, ValueError, SyntaxError) as exc:
+                rep.add(ctx.where + "/modules", str(exc), getattr(exc, "kind", "syntax"))
         for path, h in (ctx.space.assets or {}).items():
             w = ctx.where + pointer("assets", path)
             base = ctx.asset_base(path)
@@ -64,6 +85,7 @@ def space_problems(reg: Registry, graphs=None) -> list[Problem]:
     """Every problem with a loaded space (SPEC §10.1, last paragraph). Expressions are evaluated at defaults:
     unknown names and type mismatches count, arithmetic failures don't."""
     rep = Report(space_mode=True)
+    rep.deferred = {"graph", "measurements"} | {name for ctx in reg.ctxs for name in ctx.space.modules or {}}
     rep.problems.extend(reg.problems)
     _asset_problems(reg, rep)
     _feature_problems(reg, rep)
@@ -166,12 +188,6 @@ def space_problems(reg: Registry, graphs=None) -> list[Problem]:
         rep.problems.extend(p for p in reg.problems if p not in rep.problems)
         for i, c in enumerate(ctx.space.constraints or []):
             cw = ctx.where + pointer("constraints", i)
-            if c.kind in ("node_count", "tree_depth"):
-                if c.types is not None:
-                    reg.match(ctx, c.types, "node", cw + "/types")
-                if c.min is not None and c.max is not None and c.min > c.max:
-                    rep.add(cw, "minimum structural bound exceeds maximum")
-                continue
             scope = {l: v for x, v in params.items() if (l := ctx.local(x)) is not None}
             if c.node_type is not None:
                 q = ctx.q(c.node_type)
@@ -179,7 +195,13 @@ def space_problems(reg: Registry, graphs=None) -> list[Problem]:
                     rep.add(cw + "/node_type", f"no node type {c.node_type!r}")
                     continue
                 scope.update(fake(q).features)
-            _Ev(scope, rep, cw).bare(c.expr, ("expr",))
+            from . import expr as X
+            try:
+                reads = X.names(X.parse(c.expr))
+                if not any(n.split(".")[0] in rep.deferred for n in reads) and not any(token in c.expr for token in ("result(", "violation(")):
+                    _Ev(scope, rep, cw).bare(c.expr, ("expr",))
+            except X.ExprError as exc:
+                rep.add(cw + "/expr", str(exc), exc.kind)
         rep.problems.extend(p for p in reg.problems if p not in rep.problems)
     return rep.problems
 
@@ -209,46 +231,12 @@ def validate(doc: CDRF, search: Iterable = (), names: Optional[Iterable[str]] = 
 _JOINS: dict[int, tuple] = {}  # id(registry) → (registry, {join: its problems})
 
 
-def structural_constraint_problems(reg: Registry, graph, where: str, label: str = "") -> list[Problem]:
-    """Node counts and attachment-tree depth without resolving geometry or numeric expressions."""
-    active = [(ctx, index, c) for ctx in reg.ctxs for index, c in enumerate(ctx.space.constraints or [])
-              if c.kind in ("node_count", "tree_depth")]
-    if not active:
-        return []
-    out = []
-    root, root_error = graph_root(graph, reg)
-    nodes = graph.nodes or {}
-    if root is None and any(c.kind == "tree_depth" for _, _, c in active):
-        for nid, node in nodes.items():
-            entry = reg.node_types.get(node.type)
-            feature = ((entry[0].features or {}).get("anchor") if entry is not None else None)
-            if feature is None:
-                continue
-            given = (graph.shared or {}).get(node.type, {}) if feature.shared else node.features or {}
-            selected = feature.value if feature.fixed else given.get("anchor", feature.default)
-            if (feature.values or {}).get(selected) is not None:
-                root = nid
-                break
-        root = root if root is not None else next(iter(nodes), None)
-    for ctx, index, constraint in active:
-        origin = ctx.where + pointer("constraints", index)
-        if constraint.kind == "tree_depth":
-            if root_error:
-                continue
-            value, error = _tree_depth(graph, root)
-            if error:
-                out.append(Problem(where, label + error + f" ({origin})"))
-                continue
-            kind = "tree depth"
-        else:
-            selected = reg.quiet_match(ctx, constraint.types, "node") if constraint.types is not None else None
-            value = sum(selected is None or node.type in selected for node in nodes.values())
-            kind = "node count"
-        if ((constraint.min is not None and value < constraint.min) or
-                (constraint.max is not None and value > constraint.max)):
-            lo, hi = constraint.min or 0, constraint.max if constraint.max is not None else "unbounded"
-            out.append(Problem(where, f"{label}{kind} {value} is outside [{lo}, {hi}] ({origin})"))
-    return out
+def graph_constraint_problems(reg: Registry, graph, where: str, label: str = "") -> list[Problem]:
+    """Evaluate all constraints on a complete candidate without converting it to a simulator."""
+    from .program import GraphProgram, constraint_problems
+    params = {q: f.value if f.fixed else (graph.parameters or {}).get(q, f.default)
+              for q, (f, _) in reg.parameters.items()}
+    return constraint_problems(GraphProgram(reg, graph, params), where, label)
 
 
 def _join_problems(reg: Registry, et_name: str, pt: str, pp: str, ct: str, cp: str) -> list:
@@ -267,7 +255,7 @@ def _join_problems(reg: Registry, et_name: str, pt: str, pp: str, ct: str, cp: s
 def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> list[Problem]:
     """The structural rules of SPEC §10.1 for `doc`'s graphs `names` (default all), without resolving them: their
     space ref (1), types (2), edge ends, ports, patterns and `where` (4), one edge per port (5), hyperedge members
-    and roles (6, members only), the root (9), and structural constraints. No value domains, numeric expressions, bodies or expression constraints: a graph
+    and roles (6, members only), the root (9), and all expression constraints. No value-domain or body checks: a graph
     that passes may still fail `validate`. Assumes the space itself is valid.
 
     A `where` whose scope holds an expression (a derived feature) is left to `validate`.
@@ -287,7 +275,8 @@ def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> li
     probs = []
     for name in names:
         g, gw, lab = doc.graphs[name], pointer("graphs", name), f"graph {name!r}: " if G > 1 else ""
-        add = lambda w, m: probs.append(Problem(gw + w, lab + m))
+        def add(w, m, details=None):
+            probs.append(Problem(gw + w, lab + m, details))
         if (g.space.name, g.space.hash) != (doc.space.name, h):
             add("/space", f"names {g.space.name!r} {g.space.hash}; the file's space is {doc.space.name!r} {h}")
         nodes = g.nodes or {}
@@ -298,6 +287,7 @@ def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> li
             else:
                 add(pointer("nodes", nid, "type"), f"no node type {n.type!r}")
         params = None
+        program = None
         used = {}
         for eid, e in (g.edges or {}).items():
             w = "/edges/" + eid
@@ -331,6 +321,9 @@ def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> li
             if params is None:
                 params = {q: f.value if f.fixed else (g.parameters or {}).get(q, f.default)
                           for q, (f, _) in reg.parameters.items()}
+            if program is None:
+                from .program import GraphProgram
+                program = GraphProgram(reg, g, params)
             shared = g.shared or {}
             ctx = reg.edge_types[e.type][1]
             scope = {**params_scope(ctx, params), **feature_values(et.features, e.features, shared.get(e.type), None, "")}
@@ -341,10 +334,14 @@ def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> li
             if any(isinstance(v, str) and "${" in v for v in scope.values()):
                 continue
             try:
-                if not X.evaluate(X.parse(et.where), scope, et.where):
+                scope["__cdrf_context__"] = program.context(ctx)
+                result = X.evaluate(X.parse(et.where), scope, et.where)
+                if type(result) is not bool:
+                    add(w, "edge where must return a bool", {"kind": "type"})
+                elif not result:
                     add(w, f"edge type {e.type}'s `where` ({et.where}) is false here")
-            except X.ExprError:
-                continue
+            except X.ExprError as exc:
+                add(w, str(exc), {"kind": exc.kind})
         for hid, he in (g.hyperedges or {}).items():
             w = pointer("hyperedges", hid)
             if he.type not in reg.hyperedge_types:
@@ -367,7 +364,7 @@ def graph_structure_problems(doc: CDRF, names=None, search: Iterable = ()) -> li
         _, error = graph_root(g, reg)
         if error:
             add("/root", error)
-        probs.extend(structural_constraint_problems(reg, g, gw, lab))
+        probs.extend(graph_constraint_problems(reg, g, gw, lab))
     return probs
 
 

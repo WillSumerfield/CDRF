@@ -14,9 +14,11 @@ a range, but a knee must also be longer than it is wide:
 ```
 
 ## Details
-- An expression constraint is a boolean [[Expressions|expression]].
-- A node-count constraint uses `{"kind": "node_count", "types": "@parts", "max": 12}`.
-  Omit `types` to count all nodes; optional `min` supplies a lower bound. Roots and sensors receive no special exemptions.
+- Every constraint is a Starlark [[Expressions|expression]], returning an actual bool or detailed violations.
+- Count components with `len(graph.nodes("@parts")) <= 12`; sum custom cost or weight features with
+  `sum([n.feature("cost") for n in graph.nodes()]) <= budget`. There are no built-in domain budgets.
+- Use subtree/path queries, topology tests, comparisons and normal conditions for more nuanced rules.
+- Reuse calculations through pinned `.star` functions and named measurements.
 - With `node_type`, it is checked on every node of that type and reads that node's features.
 - Without it, it is checked once per graph and reads [[Parameters]], e.g. `scale > 0.6`.
 - Imported spaces' constraints apply too.

@@ -29,7 +29,7 @@ r.nodes["l0"].body.mass, r.edges["e0"].joints[0].axis
 r.layout().base, r.layout().pose["f0"]       # SPEC §11.2 tree layout for converters
 ```
 
-**Status:** core (read, write, validate, hash, resolve, layout) implements CDRF 3.0, with converters to VSim
+**Status:** core (read, write, validate, hash, resolve, layout) implements CDRF 4.0, with converters to VSim
 (`cdrf.convert.vsim`), MJCF (`cdrf.convert.mjcf`) and URDF (`cdrf.convert.urdf`): `convert(doc)` then
 `save(body, path)`, which writes the file and its sidecar (SPEC §11); MJCF and URDF also copy
 meshes beside it.
@@ -44,8 +44,13 @@ cdrf convert examples/walker.cdrf --to mjcf -o out/walker.xml
 ```
 
 Depends on `jsonschema` (structure checks), `rfc8785` (the hash), and `trimesh`, `scipy` and `numpy` (mesh mass
-properties).
+properties), plus `starlark-pyo3==2026.1.3` (expression execution).
 
 ```
 uv run --group dev pytest
 ```
+
+CDRF 4.0 uses Starlark throughout and rejects 3.0 documents. See
+[`examples/budgets.cdrf`](examples/budgets.cdrf) and its pinned
+[`formulas/budgets.star`](examples/formulas/budgets.star) for generic sums, branch budgets,
+measurements and structured violations. No legacy evaluator or automatic conversion is included.

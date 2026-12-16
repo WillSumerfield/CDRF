@@ -39,6 +39,7 @@ Every CDRF term, one line each, linked to its page.
 | **Space** | space | the catalogue of parts and the rules for joining them. See [[Concepts/Space/index\|Space]] |
 | **Space hash** | space | the space's identity: a SHA-256 of its canonical form. See [[Space hash]] |
 | **Stage** | converter | a tiny-mass link a converter puts between two joints in series. See [[Output names]] |
+| **Tag** | space | an author-defined classification on a type, inherited by its graph elements and selected with `#tag`. See [[Patterns]] |
 | **Tendon** | space | a hyperedge type that moves joints through a length: a cord's (spatial), or a weighted sum of joint positions (fixed). See [[Tendons]] |
 | **Root** | both | the part a robot is built out from. See [[Root]] |
 

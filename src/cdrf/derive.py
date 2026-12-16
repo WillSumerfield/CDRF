@@ -66,6 +66,8 @@ def _select(data, target, pattern, table, base, search, where):
         for part in pattern if isinstance(pattern, list) else [pattern]:
             if part.startswith("@"):
                 _problem(where, "named type groups select types, not this collection")
+            if part.startswith("#"):
+                _problem(where, "tags select types, not this collection")
             if part.startswith("re:"):
                 try:
                     selected.update(name for name in table if re.fullmatch(part[3:], name))
@@ -83,6 +85,8 @@ def _compose(source: CDRF, fields: dict, base, search=()):
     data = encode(source.space, namespaces=False)
     old_ctx = Ctx(source.space, "", "/space", source.base)
     inherited = {path: (digest, old_ctx.asset_base(path)) for path, digest in (source.space.assets or {}).items()}
+    inherited.update({module.path: (module.hash, old_ctx.asset_base(module.path))
+                      for module in (source.space.modules or {}).values()})
     for ref in (data.get("imports") or {}).values():
         if ref.get("path") is not None and source.base is not None:
             ref["path"] = os.path.relpath((source.base / ref["path"]).resolve(), base or Path.cwd())
@@ -110,8 +114,9 @@ def _compose(source: CDRF, fields: dict, base, search=()):
     problems = schema_problems({"cdrf": VERSION, "space": data})
     if problems:
         raise ValidationError(problems)
+    digests = {**(data.get("assets") or {}), **{m["path"]: m["hash"] for m in (data.get("modules") or {}).values()}}
     origins = {path: origin for path, origin in inherited.items()
-               if origin[0] == (data.get("assets") or {}).get(path) and origin[1] is not None}
+               if origin[0] == digests.get(path) and origin[1] is not None}
     return data, origins
 
 

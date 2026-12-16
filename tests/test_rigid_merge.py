@@ -70,7 +70,7 @@ def test_preserved_tip_compiles_at_its_node_position_without_changing_mass():
     assert (kept.nq, kept.nv, kept.nu, kept.nsensor) == (merged.nq, merged.nv, merged.nu, 0)
 
 
-@pytest.mark.parametrize("value", [0, 1, "false", None])
+@pytest.mark.parametrize("value", [0, 1, 'False', None])
 @pytest.mark.parametrize("location", ["default", "node"])
 def test_merge_controls_require_booleans(location, value):
     data = encode(robot())

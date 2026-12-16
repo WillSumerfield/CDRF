@@ -1,5 +1,5 @@
 {
-  "cdrf": "3.0",
+  "cdrf": "4.0",
   "meta": {"description": "A tendon-driven gripper space: a palm on rails, fingers of coupled phalanges, a soft pad.",
            "license": "Apache-2.0"},
   "space": {
@@ -83,7 +83,7 @@
   },
   "graphs": {
     "gripper": {
-      "space": {"name": "examples/gripper", "hash": "sha256:44998612760a2710e604e8192b2502cb50c36994e484c274dba0930bbdf0f4ad"},
+      "space": {"name": "examples/gripper", "hash": "sha256:9af346ea003dd84b9b5ccb1036bcdda5c36bb771f6a16ea2c3452545c6e1fa43"},
       "nodes": {
         "palm": {"type": "Palm"},
         "p0": {"type": "Proximal"}, "d0": {"type": "Distal", "features": {"length": 0.03}}, "pad0": {"type": "Pad"},

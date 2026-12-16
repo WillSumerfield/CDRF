@@ -17,6 +17,7 @@ Plain-words versions: [[Glossary]], [[Frames and units]].
 | **Edge type** / **edge** | a permitted join between two node types / one join in a graph, from a parent port to a child port |
 | **Hyperedge type** / **hyperedge** | an element spanning several nodes or edges: coupling, tendon or linkage |
 | **Feature** | a named, typed variable; fixed in the space or free (set by the graph) |
+| **Tag** | an author-defined classification on a type, inherited unchanged by graph elements (§3.5) |
 | **Port** | a named frame on a node type where an edge attaches |
 | **Site** | a named frame on a node type for sensors, tendon routes, wraps and thrust |
 | **Drive** | an actuator belonging to a node type |
@@ -32,7 +33,7 @@ A `.cdrf` file is UTF-8 JSON (RFC 8259) whose top level has:
 
 | Field | Value | Default | Meaning |
 |---|---|---|---|
-| `cdrf` **req** | `"3.0"` | — | format version |
+| `cdrf` **req** | `"4.0"` | — | format version |
 | `meta` | `description`, `authors`, `license`, `url` | — | about the file; not part of the space hash |
 | `space` | a space (§4–§9) | — | the parts and how they join |
 | `graphs` | name → graph (§10) | `{}` | robots, each by a name unique in the file |
@@ -61,6 +62,7 @@ A frame given *in* frame F maps coordinates in the new frame to coordinates in F
 | node, edge, hyperedge ids; port and site ids | `[A-Za-z0-9_-]+` per segment, unique by full path within their kind |
 | type and material names | `[A-Za-z0-9_\-/]+` per segment, unique by full path within their kind; referenced from imports as `alias.Name` |
 | features, parameters, drives, roles, groups, import aliases | `[A-Za-z_][A-Za-z0-9_]*`; full paths join segments with dots |
+| type tags | `[A-Za-z_][A-Za-z0-9_]*`, case-sensitive; selectors qualify imports as `#alias.tag` |
 
 ### 2.1 Namespaces
 
